@@ -95,7 +95,7 @@ Jenkins Credentials에만 저장하고, 레포·Slack·캡처에 노출하지 �
 ## DB
 
 - Primary 1대, Replica 1대 (Streaming Replication). 애플리케이션은 Primary에 씁니다.
-- 스키마 변경은 backend 레포의 Flyway 파일로만 합니다. DB에 직접 DDL을 실행하지 않습니다.
+- 스키마는 backend 레포의 JPA 엔티티가 관리합니다(`ddl-auto: update`, Flyway 미사용). DB에 직접 DDL을 실행하지 않습니다.
 
 ---
 
