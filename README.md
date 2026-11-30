@@ -1,30 +1,20 @@
-# WON Life Planning · Infra
+# WLP · 인프라
 
-공용 개발 환경, 운영 환경, 배포, PostgreSQL, 모니터링과 복구 자동화를 관리합니다. 애플리케이션은 [frontend](https://github.com/won-life-planning/frontend)와 [backend](https://github.com/won-life-planning/backend)에 있습니다.
+온프레미스 공용 DEV와 AWS 서울 PRD의 아키텍처, 실행 절차, 운영 검증을 관리합니다. 앱 소스는 [frontend](https://github.com/won-payday/frontend)와 [backend](https://github.com/won-payday/backend)에서 관리합니다.
 
-| 찾는 정보 | 위치 |
+| 찾는 정보 | 문서 |
 |---|---|
-| 저장소 작업에 적용되는 규칙 | [AGENTS.md](AGENTS.md) |
-| Issue·Branch·PR, 검증 기록 및 작업 재개 | [작업 절차](docs/workflow.md) |
-| DEV·PRD 설계, 결정 및 구축 현황 | [인프라 기준](docs/infrastructure.md) |
-| 팀 공통 Issue·PR 양식과 팀 컨벤션 링크 | [조직 공통 양식](https://github.com/won-life-planning/.github) · [팀 컨벤션](https://github.com/won-payday/.github/blob/main/CONTRIBUTING.md) |
+| 처음 보는 팀원 | [전체 아키텍처](docs/infrastructure.md) · [DEV 구축과 사용](docs/dev.md) |
+| 환경 운영자 | [AWS 구축·HTTPS 전환](docs/aws.md) · [교육센터 실행 절차](docs/education-center.md) |
+| DB·관측 담당 | [스키마 변경](docs/db-schema-change.md) · [모니터링과 통합 테스트 배치](docs/monitoring.md) |
+| 테스트 담당 | [HA 및 k6 실행](docs/validation-guide.md) · [k6 코드](tests/k6/wlp.js) · [결과 양식](docs/results-template.md) |
+| 작업 현황과 판단 근거 | [현재 상태](docs/status.md) · [기술 결정](docs/decisions.md) · [트러블슈팅](docs/troubleshooting.md) |
+| 회고 및 발표 준비 | [인프라 수행 경험](docs/experience.md) |
+| 저장소 운영과 리뷰 | [AGENTS.md](AGENTS.md) · [작업 절차](docs/workflow.md) · [조직 컨벤션](https://github.com/won-payday/.github/blob/main/CONTRIBUTING.md) |
 
-## 시작하기
-
-Codex Cloud의 WLP-infra에서 `/workspace/infra`를 작업 디렉터리로 사용합니다. 실행이 필요한 작업은 [Cloud 준비 절차](docs/workflow.md#cloud-준비)를 확인하세요. DEV·PRD에 적용할 설정은 해당 구축 Issue와 실제 설정 파일을 기준으로 검토합니다.
-
-큰 구성은 온프레미스 DEV와 AWS 서울 리전 PRD로 나뉩니다. 현황, 최신 결정과 별도 정비 중인 기존 문구는 [인프라 기준](docs/infrastructure.md)에서 확인하세요. 운영 배포용 인증 정보의 실제 값은 승인된 환경에서 관리하고 저장소에는 참조 이름만 기록합니다.
-
-## DB
-
-- Primary 1대, Replica 1대 (Streaming Replication). 애플리케이션은 Primary에 씁니다.
-- 스키마는 backend 레포의 JPA 엔티티가 관리합니다(`ddl-auto: update`, Flyway 미사용). DB에 직접 DDL을 실행하지 않습니다.
-
-## 담당
+Codex Cloud 작업 진입점은 [Cloud 준비](docs/workflow.md#cloud-준비)입니다. 환경을 조작할 때는 승인된 실제 실행 파일과 환경별 가이드를 대조하세요. 내부 접속 정보와 실제 인증값은 승인된 채널에서 공유합니다.
 
 | 영역 | 담당 |
 |---|---|
 | 인프라 전체, CI/CD, 모니터링 | 성루비 |
 | 리뷰 백업 | 이채원 |
-
-공통 개발 컨벤션: [CONTRIBUTING.md](https://github.com/won-payday/.github/blob/main/CONTRIBUTING.md) (조직 PR #4 병합 후). 병합 전에는 기존 Notion 합의와 최신 팀 결정을 따른다.
