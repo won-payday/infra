@@ -27,4 +27,4 @@ Codex Cloud의 WLP-infra에서 `/workspace/infra`를 작업 디렉터리로 사�
 | 인프라 전체, CI/CD, 모니터링 | 성루비 |
 | 리뷰 백업 | 이채원 |
 
-공통 개발 컨벤션: [CONTRIBUTING.md](https://github.com/won-payday/.github/blob/main/CONTRIBUTING.md) (조직 PR #4 병합 후). 병합 전에는 [기존 Notion 합의](https://app.notion.com/p/4213c9cbb5a480ecaf7df88391ea5bf6)와 최신 팀 결정을 따른다.
+공통 개발 컨벤션: [CONTRIBUTING.md](https://github.com/won-payday/.github/blob/main/CONTRIBUTING.md) (조직 PR #4 병합 후). 병합 전에는 기존 Notion 합의와 최신 팀 결정을 따른다.
