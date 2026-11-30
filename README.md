@@ -1,13 +1,15 @@
-# WON Life Planning · Infra
+# 우리WON 페이데이 · Infra
 
-WON Life Planning의 서버 구성, 배포, DB, 모니터링 설정을 관리합니다.
-애플리케이션 코드는 [frontend](https://github.com/won-life-planning/frontend)와 [backend](https://github.com/won-life-planning/backend) 레포에 있습니다.
+우리WON 페이데이의 서버 구성, 배포, DB, 모니터링 설정을 관리합니다.
+애플리케이션 코드는 [frontend](https://github.com/won-payday/frontend)와 [backend](https://github.com/won-payday/backend) 레포에 있습니다.
 
 - 팀 컨벤션: [노션 팀 컨벤션](https://app.notion.com/p/4213c9cbb5a480ecaf7df88391ea5bf6)
 
 ---
 
 ## 구성 요약
+
+아래는 기존 설계 기반 목표 구성이다. 실제 AWS 배포 또는 스크립트 구축 완료를 의미하지 않는다. DB명·컨테이너명·환경 변수 변경은 backend 및 배포 담당과 조율 후 별도 PR로 진행한다.
 
 ```
 사용자(웹/PWA)

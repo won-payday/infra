@@ -5,11 +5,13 @@
 
 ## 프로젝트
 
-- WON Life Planning의 서버 구성·배포·DB·모니터링 설정
+- 우리WON 페이데이의 서버 구성·배포·DB·모니터링 설정
 - AWS(VPC 2 AZ: ap-northeast-2a/2b, ALB, EC2, NAT Gateway, SSM), Docker, Docker Compose, PostgreSQL 17 Primary–Replica, 로컬 Jenkins, Docker Hub, Prometheus, Grafana
 - 폴더: `db/` · `jenkins/` · `monitoring/` · `scripts/`
 
 ## 반드시 지킬 것
+
+현재 저장소는 인프라 설계 문서 중심이다. 기존 런타임 이름 및 연결 설정은 일괄 치환하지 않고 실제 배포 설정과 함께 검증한다.
 
 1. **실제 환경에 영향을 주는 명령을 실행하지 않습니다.** `aws ...`, `aws ssm send-command`, `docker push`, `terraform apply`, 서버 접속, DB 접속 명령은 파일에 작성하거나 제안만 하고 직접 실행하지 않습니다. 실행은 사람이 합니다.
 2. **비밀값을 파일에 쓰지 않습니다.** 비밀번호, 토큰, 액세스 키, 웹훅 URL은 Jenkins Credentials나 SSM Parameter Store 이름으로만 참조합니다(예: `credentials('dockerhub')`). 예시 값이 필요하면 `CHANGE_ME`를 씁니다.
