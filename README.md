@@ -7,7 +7,7 @@
 | 저장소 작업에 적용되는 규칙 | [AGENTS.md](AGENTS.md) |
 | Issue·Branch·PR, 검증 기록 및 작업 재개 | [작업 절차](docs/workflow.md) |
 | DEV·PRD 설계, 결정 및 구축 현황 | [인프라 기준](docs/infrastructure.md) |
-| 팀 공통 Issue·PR 양식과 팀 컨벤션 링크 | [조직 공통 양식](https://github.com/won-life-planning/.github) · [팀 컨벤션](https://app.notion.com/p/4213c9cbb5a480ecaf7df88391ea5bf6) |
+| 팀 공통 Issue·PR 양식과 팀 컨벤션 링크 | [조직 공통 양식](https://github.com/won-life-planning/.github) · [팀 컨벤션](https://github.com/won-payday/.github/blob/main/CONTRIBUTING.md) |
 
 ## 시작하기
 
@@ -26,3 +26,5 @@ Codex Cloud의 WLP-infra에서 `/workspace/infra`를 작업 디렉터리로 사�
 |---|---|
 | 인프라 전체, CI/CD, 모니터링 | 성루비 |
 | 리뷰 백업 | 이채원 |
+
+공통 개발 컨벤션: [CONTRIBUTING.md](https://github.com/won-payday/.github/blob/main/CONTRIBUTING.md) (조직 PR #4 병합 후). 병합 전에는 기존 Notion 합의와 최신 팀 결정을 따른다.
