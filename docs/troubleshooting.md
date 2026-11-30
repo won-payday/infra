@@ -21,8 +21,19 @@
 | Jenkins 플러그인과 롤백 | 플러그인 다운로드·연쇄 의존성 오류. 로그에는 Folders/Branch API 및 미러 다운로드 실패가 관측됐으며 단일 원인은 미확인 | Jenkins Home 볼륨 유지 후 고정 LTS Digest 컨테이너에서 Login HTTP 200 확인. 별도 배포 흐름에서 WAS Digest 실패 시 이전 이미지 복구 확인 | Jenkins 기동 성공, 플러그인 설치, 앱 롤백을 각각 검증 |
 | GitHub Webhook | 서명 검증 없이 외부 요청이 빌드에 연결되면 승인하지 않은 코드를 실행할 수 있음. 특정 오류 원문 미확인 | 내부 Shared Secret 검증 확인. GitHub 실제 전달, LocalXpose 및 신뢰 SHA 게이트는 후속. [배포 절차](education-center.md) | raw body HMAC과 리뷰된 커밋 허용 검증을 분리 |
 
-## PRD bootstrap `public_check` 진행 중
+## PRD bootstrap `public_check` 종료 코드 23
 
-- 12월 1일 Windows Git Bash의 실제 검증에서 `curl: (23) client returned ERROR on write of 20 bytes`, `검증 실패: public_check`, 종료 코드 1이 관측됐습니다. 개별 외부 `/healthz`, `/`, `/api/health`는 각각 HTTP 200입니다.
-- Bash 파이프 하위의 `grep -q`가 일찍 종료하는 가설로 운영자 로컬 `verify.sh`의 Placeholder 검사만 `grep -F wlp-was-placeholder >/dev/null`로 바꿨습니다. Bash 문법 검사는 통과했지만 같은 curl 23이 재발했습니다. 정확한 원인은 미확인입니다.
-- 다음 재현은 `public_ok`의 stdout/status 분리, `curl` 구현·버전과 실제 실패 요청 단계, 파이프를 없애고 임시 파일에 쓴 경우의 결과를 비교합니다. 비밀값 없는 표준 오류와 각 단계 종료 코드를 기록합니다. 작업 상태는 [현재 현황](status.md)에서 유지합니다.
+12월 1일 Windows Git Bash에서 `curl: (23) client returned ERROR on write of 20 bytes`, `검증 실패: public_check`, 통합 종료 코드 1을 관측했습니다. 개별 `/healthz`, `/`, `/api/health`는 HTTP 200이었습니다.
+
+1. 최초에는 `grep -q`가 파이프를 일찍 닫는다고 가정했습니다. `grep -F wlp-was-placeholder >/dev/null`로 바꿔 Bash 문법은 통과했지만 동일 오류가 발생했습니다.
+2. HTTP 응답 크기와 출력 옵션을 비교했습니다. `curl -o /dev/null`은 HTTP 200과 종료 코드 23을, 출력 파일 미지정은 HTTP 200과 종료 코드 0을 반환했습니다. Windows용 curl의 출력 대상 처리와 관계된 현상으로 확인했습니다.
+3. 로컬 `verify.sh`의 `public_ok` 및 HTTPS redirect 검증에서 출력 경로 두 곳을 `-o "$CURL_NULL"`로 바꿨습니다.
+
+```bash
+CURL_NULL=/dev/null
+if command -v cygpath >/dev/null 2>&1; then
+    CURL_NULL=NUL
+fi
+```
+
+운영자 Windows 작업본에서 전체 종료·재시작 이후 최종 bootstrap **`EXIT_CODE=0`**을 확인했습니다. 위 변경은 운영자 로컬 작업본에 적용돼 있으며 저장소의 구축 코드 동기화는 후속 작업입니다. 장애 구분 시 HTTP 상태와 curl 종료 코드를 함께 확인합니다. [실제 검증 결과](validation-results.md)

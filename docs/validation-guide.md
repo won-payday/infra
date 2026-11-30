@@ -2,6 +2,8 @@
 
 이 디렉터리는 최신 HTTP HA 번들과 별도로 사용합니다. 초기 PRD는 Placeholder로 검증하고, 실제 서비스는 배포 승인 및 팀 승인 DDL·Hibernate validate 통과 뒤 검증합니다. 금융 데이터, 유료 AI, 외부 결제·금융 API를 호출하는 경로는 시험 대상에서 제외합니다.
 
+이 문서는 다음 검증에 사용할 절차입니다. WAS를 컨테이너 대신 EC2에서 중지한 기존 시험을 포함하여, 12월 1일 실제 명령·측정·복구 결과는 [실제 검증 결과](validation-results.md)에 기록했습니다.
+
 ## 1. k6 실행
 
 교육장 DEV는 Gateway 주소, PRD는 스택의 `ServiceUrl`을 사용합니다. 부하 발생기는 가능하면 WEB/WAS/DB를 호스팅하는 머신과 분리합니다. Windows에서는 k6 실행 파일을 설치한 후 Git Bash에서 실행할 수 있습니다. [k6 설치](https://grafana.com/docs/k6/latest/set-up/install-k6/)
@@ -63,7 +65,7 @@ aws_wlp sts get-caller-identity
 bash prd/deploy.sh status
 bash prd/db-ops.sh status
 # 초기에는 bootstrap, 실제 아티팩트 4대가 준비된 상태에서는 ready를 사용합니다.
-# 12월 1일 실제 bootstrap 이슈는 docs/troubleshooting.md를 확인하세요.
+# Windows Git Bash는 troubleshooting.md의 curl 출력 경로 호환성을 확인합니다.
 bash prd/verify.sh bootstrap
 utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 approve() {

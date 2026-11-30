@@ -17,7 +17,7 @@ bash prd/db-ops.sh status
 bash prd/verify.sh bootstrap
 ```
 
-스택 완료 후 SSM Online, ALB 두 대상, ServiceUrl의 `/healthz`·`/`·`/api/health`, Monitor와 양쪽 WAL 상태를 확인합니다. `bootstrap`의 미해결 오류는 [트러블슈팅](troubleshooting.md)에 기록하고, 성공을 별도로 확인할 때까지 해당 검증을 통과 처리하지 않습니다.
+스택 완료 후 SSM Online, ALB 두 대상, ServiceUrl의 `/healthz`·`/`·`/api/health`, Monitor와 양쪽 WAL 상태를 확인합니다. 운영자 로컬에서 Windows curl 출력 경로를 수정한 뒤 최종 `bootstrap` 종료 코드 0을 확인했습니다. [진단 기록](troubleshooting.md) · [실제 검증 결과](validation-results.md)
 
 ## 동일 스택 HTTPS 전환
 
@@ -37,8 +37,24 @@ bash prd/verify.sh bootstrap
 
 실제 WEB·WAS Digest 배포 후에는 `verify.sh ready`로 확인합니다. PRD 관리용 Swagger·Actuator는 공개하지 않습니다.
 
+## 전체 종료와 재시작
+
+운영자가 쓰기와 배포를 중단하고 현재 writer를 기록한 뒤 백업합니다.
+
+```bash
+bash prd/verify.sh writer > .prd-last-writer
+bash prd/verify.sh backup
+```
+
+| 단계 | 순서와 확인 기준 |
+|---|---|
+| 종료 | WEB B를 제외한 앱 → 현재 Standby → 현재 Primary → WEB B/Monitor. 단계별 `aws ec2 stop-instances`와 `wait instance-stopped`로 확인 |
+| 재시작 | WEB B/Monitor → 기록한 Primary → Standby → 나머지 앱. 단계별 `aws ec2 start-instances`와 `wait instance-status-ok`, Monitor·DB 역할을 확인 |
+| 최종 확인 | ALB 정상 타깃 2개, `verify.sh bootstrap`와 `db-ops.sh status`. 실제 Digest 배포 이후에는 `verify.sh ready` 사용 |
+
+이 순서를 DB B가 writer인 상태에서 실제 검증했습니다. `Replica`라는 스택 출력 이름은 서버 식별자이며 현재 쓰기 역할을 뜻하지 않습니다. [실제 검증 결과](validation-results.md)
+
 ## 배포·운영 종료
 
 - [스키마 승인 및 복구](db-schema-change.md) → [Jenkins 승인 배포](education-center.md) → [HA·백업·복원 검증](validation-guide.md) → [모니터링](monitoring.md) 순으로 연결합니다.
-- 운영 종료 시 쓰기와 배포를 멈추고 현재 writer와 복원 확인을 기록합니다. WEB B를 제외한 앱 → Standby → Primary → WEB B/Monitor 순으로 정지합니다. 재시작은 WEB B/Monitor → 기록한 Primary → Standby → 나머지 앱 순입니다.
 - EC2를 중지해도 NAT·ALB·EBS 요금이 남습니다. 최종 삭제 시 승인된 백업의 복원 확인 뒤 `bash prd/deploy.sh delete '<스택명>'`을 사용합니다. 보존 대상 EBS·백업 버킷·스냅샷·외부 DNS는 별도로 확인합니다. $150 기준과 Billing 접근 상태는 [현황](status.md)을 봅니다.
