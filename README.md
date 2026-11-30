@@ -4,7 +4,8 @@
 
 | 찾는 정보 | 문서 |
 |---|---|
-| 처음 보는 팀원 | [전체 아키텍처](docs/infrastructure.md) · [DEV 구축과 사용](docs/dev.md) |
+| 처음 보는 팀원 | [전체 아키텍처와 학습 순서](docs/infrastructure.md) · [DEV 구축과 사용](docs/dev.md) |
+| 설계 선택과 IaC 구현 | [AWS 네트워크](docs/architecture/aws-network.md) · [온프레미스](docs/architecture/on-prem-dev.md) · [CloudFormation](docs/architecture/cloudformation.md) · [DB HA·CAP](docs/architecture/database-ha.md) · [구성 대조](docs/architecture/evidence.md) |
 | 환경 운영자 | [AWS 구축·HTTPS 전환](docs/aws.md) · [교육센터 실행 절차](docs/education-center.md) |
 | DB·관측 담당 | [스키마 변경](docs/db-schema-change.md) · [모니터링과 통합 테스트 배치](docs/monitoring.md) |
 | 테스트 담당 | [HA 및 k6 실행](docs/validation-guide.md) · [k6 코드](tests/k6/wlp.js) · [결과 양식](docs/results-template.md) |
