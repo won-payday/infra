@@ -2,6 +2,14 @@
 
 WON Life Planning 인프라 작업은 `/workspace/infra`를 기준으로 진행합니다. 백엔드·프론트엔드·조직 공통 저장소는 참조용이며 변경에는 사용자 승인이 필요합니다.
 
+## 작업 시작 전 필수 확인 (모든 AI 도구 및 GitHub API 작업)
+
+- 반드시 현재 저장소의 AGENTS.md, 적용 경로의 추가 지침, [팀 컨벤션](https://app.notion.com/p/4213c9cbb5a480ecaf7df88391ea5bf6), 최신 develop 및 기존 Issue/PR을 조회한다. 접근 불가 시 확인하지 못한 항목을 보고하고 임의의 양식으로 대체하지 않는다.
+- Issue 생성·수정 전 [조직 Issue 템플릿](https://github.com/won-payday/.github/tree/main/.github/ISSUE_TEMPLATE)의 해당 YAML을 실제로 읽고 제목 말머리, 필수 항목, WBS 옵션, 라벨, 담당자를 반영한다. 마일스톤·Projects·Development 연결은 실제 설정을 확인하고 미지원 사항을 보고한다.
+- PR 생성·수정 전 [조직 PR 템플릿](https://github.com/won-payday/.github/blob/main/pull_request_template.md)을 실제로 읽고 모든 공통 섹션과 해당 조건부 체크리스트를 채운다. 검증하지 않은 항목을 체크하지 않는다. 제목·브랜치·관련 Issue 번호를 대조한다. 다른 사람의 Issue/PR을 임의 수정하지 않는다.
+- 기존 승인 범위, 브랜치/커밋/PR 컨벤션, 리뷰·CI 통과 후 병합 규칙을 그대로 적용한다. 최종 보고에 사용한 템플릿과 확인하지 못한 검증을 명시한다.
+- 파일 지침 자동 로딩 여부와 무관하게 위 절차를 수행한다. GitHub API/CLI에서 자동으로 템플릿이 채워진다고 가정하지 않는다.
+
 ## 작업을 시작할 때
 
 - 현재 체크아웃, 작업 트리, 필요한 원격 기준을 확인합니다. 작업 Issue의 범위·작성자, 연결 Branch, 선행 작업, 최신 승인 결정과 마지막 검증 결과를 읽습니다. 새 Cloud 환경에서는 로컬 변경, 도구 설정과 실행 상태의 지속을 가정하지 않습니다.
