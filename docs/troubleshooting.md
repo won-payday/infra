@@ -19,7 +19,7 @@
 | PostgreSQL on LXC | `pg_ctl: could not send stop signal ... Permission denied`, checkpoint 실패와 unhealthy. 초기 Health 대기만 늘려도 해결되지 않음 | 격리 컨테이너 동일 사용자·이미지에서 AppArmor 적용 여부만 바꿔 시그널 실패 재현. PostgreSQL 전용 LXC override로 예외 적용 후 기존 볼륨, pgvector, 앱 계정 확인 | 정확한 AppArmor 차단 규칙은 미확인. 운영 PRD는 별도 정책 적용 |
 | Nginx on LXC | `nginx -s reload`에서 `kill(1, 1) failed (13: Permission denied)`. 설정 반영이 막힘 | 공유 배포 락 아래 Gateway 컨테이너만 재생성. 실제 Gateway Health·Swagger HTTP 200 확인 | 전체 재시작을 피하고 bind mount 변경 시 실제 경로와 서비스 단위를 확인 |
 | Jenkins 플러그인과 롤백 | 플러그인 다운로드·연쇄 의존성 오류. 로그에는 Folders/Branch API 및 미러 다운로드 실패가 관측됐으며 단일 원인은 미확인 | Jenkins Home 볼륨 유지 후 고정 LTS Digest 컨테이너에서 Login HTTP 200 확인. 별도 배포 흐름에서 WAS Digest 실패 시 이전 이미지 복구 확인 | Jenkins 기동 성공, 플러그인 설치, 앱 롤백을 각각 검증 |
-| GitHub Webhook | 서명 검증 없이 외부 요청이 빌드에 연결되면 승인하지 않은 코드를 실행할 수 있음. 특정 오류 원문 미확인 | 내부 Shared Secret 검증 확인. GitHub 실제 전달, LocalXpose 및 신뢰 SHA 게이트는 후속. [배포 절차](education-center.md) | raw body HMAC과 리뷰된 커밋 허용 검증을 분리 |
+| GitHub Webhook | 외부 요청의 서명 검증과 Jenkins 접근 경로를 분리해야 함 | 내부 서명 검증 확인. 현재 배포 트리거는 Poll SCM. [배포 절차](education-center.md) |
 
 ## PRD bootstrap `public_check` 종료 코드 23
 

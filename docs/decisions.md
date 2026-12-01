@@ -27,11 +27,11 @@
 
 | 결정·배경과 요구 | 검토 대안·비교 | 선택·근거와 구현 | 검증·한계·개선 |
 |---|---|---|---|
-| Jenkins CI/CD, Docker Hub와 Digest | Multibranch와 일반 Pipeline 운영 경험, 태그와 Digest의 배포 식별성 차이 | 관리자 Pipeline. 앱별 SHA 태그로 빌드·Push 후 Digest로 재현 가능한 배포 | 기존 DEV WAS 배포 확인. 최신 두 앱과 PRD Job 검증 대기 |
+| Jenkins CI/CD, Docker Hub와 Digest | 일반 Pipeline과 태그·Digest의 역할 분리 | 네 Job의 공통 Script. Poll SCM, Checkout SHA 대조, Digest 배포 | DEV BE 무인 배포 및 롤백 확인. PRD README-only Skip 확인. 실제 PRD 배포는 대기 |
 | 순차 배포와 자동 롤백 | 동시 교체 대신 정상 동료 노드를 보존 | WEB A/B 순차 drain·등록, WAS 독립 교체와 Probe, 상태 파일·락과 이전 컨테이너 | 기존 DEV WAS 실패 이미지 롤백 확인. PRD 롤백과 동료 노드 영향 대기 |
-| GitHub Webhook과 관리자 승인 | 수동·Webhook·Polling 검토. 보호 강제가 어려워 서명만으로 배포 권한 부여 불가 | 관리자 관리 Job, 승인 SHA 검증 전 단순 Webhook 자동 빌드 보류 | 내부 서명 검증 확인. 실제 LocalXpose 전달과 신뢰 SHA·중복 검사 대기 |
+| 배포 트리거와 소스 검증 | 수동·Webhook·Polling 비교 | DEV/PRD 모두 Poll SCM 자동 배포. 팀 PR·리뷰·CI 절차 유지 | PR 병합 SHA 검증은 향후 보안 개선 |
 | SSM SecureString과 Spring AI 기본 비활성 | Jenkins나 이미지에 키를 넣는 대신 WAS 런타임에만 주입 | PRD 키는 승인된 암호화 파라미터와 configtree. 기본 `none`, 활성일 때 읽기 전용 파일 주입 | 등록·격리 권한 검증 보고. 실제 OpenAI·비루트 런타임 설정의 운영 검증 대기 |
-| Prometheus/Grafana와 CloudWatch | 기존 도구 재사용과 유료 장기 수집 비교 | DEV는 Prometheus/Grafana, PRD는 CloudWatch 기본 지표와 승인된 SSM 채집 | DEV 기동 확인, PRD 상세 수집·측정 미완료. 추가 수집은 예산 승인 뒤 검토 |
+| Prometheus/Grafana와 CloudWatch | 기존 도구 재사용과 유료 수집 비교 | DEV·PRD Overview와 기본 CloudWatch 알람 유지 | DEV scrape 및 PRD EC2 CPU 확인. 상세 수집은 비용을 고려해 보류 |
 
 ### 장애 범위와 향후 개선
 

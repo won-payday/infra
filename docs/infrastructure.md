@@ -18,13 +18,19 @@ React WEB은 정적 화면과 SPA 라우팅을 제공하고 같은 출처의 `/a
 
 ```mermaid
 flowchart LR
-  C[브라우저] --> LB["PRD ALB / DEV Gateway"]
-  LB --> W["WEB · Nginx / React"]
-  W -->|"/api/"| A["WAS · Java 21 / Spring Boot"]
+  C[브라우저] --> D["DEV Gateway"]
+  D -->|화면| DW["DEV WEB"]
+  D -->|API| DA["DEV WAS"]
+  DA --> DP["DEV PostgreSQL"]
+  C --> LB["PRD ALB"]
+  LB --> W["PRD WEB · Nginx / React"]
+  W -->|API| A["PRD WAS A/B"]
   A --> P[PostgreSQL 쓰기 노드]
   P -->|PRD Streaming Replication| S[Standby]
   P -->|PRD 논리 백업| B[S3]
-  J[관리자 승인 Jenkins] --> R[Docker Hub Digest]
+  J[Jenkins Poll SCM] --> R[Docker Hub Digest]
+  R --> DW
+  R --> DA
   R --> W
   R --> A
 ```
@@ -40,6 +46,6 @@ flowchart LR
 | 운영 접근 | 교육센터 승인 계정과 보안 경로 | Private EC2에 SSM. 앱 DB 접근은 WAS 보안 그룹으로 제한하며 복제·관리 권한은 별도로 적용 |
 | 비밀·관측 | 호스트 파일 또는 Compose 설정을 통한 런타임 주입, Prometheus/Grafana | SSM SecureString과 WAS 런타임 파일, 기본 CloudWatch. Actuator와 DB 관리 포트 외부 노출 금지 |
 
-PRD의 단일 NAT가 중단되면 외부 API, Registry 및 공개 SSM 연결에 영향이 생길 수 있습니다. WEB B가 위치한 AZ의 전체 손실 시 Monitor를 잃으므로 자동 승격을 보장할 수 없습니다. 애플리케이션 요청 경로에는 온프레미스 Jenkins가 필요하지 않습니다. GitHub Actions는 PR 검증, Jenkins는 승인된 릴리스 이미지의 빌드 및 배포를 담당합니다.
+PRD의 단일 NAT가 중단되면 외부 API, Registry 및 공개 SSM 연결에 영향이 생길 수 있습니다. WEB B가 위치한 AZ의 전체 손실 시 Monitor를 잃으므로 자동 승격을 보장할 수 없습니다. 애플리케이션 요청 경로에는 온프레미스 Jenkins가 필요하지 않습니다. GitHub Actions는 PR 검증, Jenkins는 브랜치 변경에 따른 이미지 빌드 및 Digest 배포를 담당합니다.
 
 관련 범위 [아키텍처 #3](https://github.com/won-payday/infra/issues/3) · [DEV #6](https://github.com/won-payday/infra/issues/6) · [CI/CD #8](https://github.com/won-payday/infra/issues/8) · [AWS #9](https://github.com/won-payday/infra/issues/9)

@@ -2,7 +2,7 @@
 
 ## 발표 전 기본안
 
-기존 Grafana의 DEV Prometheus는 유지하고 `DEV`와 `PRD` 폴더를 구분합니다. DEV는 기존 Prometheus 데이터 소스를 선택합니다. PRD는 Grafana의 CloudWatch 데이터 소스에 서울 리전과 PRD 전용 읽기 자격 증명을 지정합니다. EC2·ALB·EBS의 조회 범위를 실제 패널에 필요한 API로 제한하고 Grafana 호스트의 외부 HTTPS 연결을 확인합니다. Grafana 설치 또는 IAM 권한이 아직 준비되지 않았다면 AWS 콘솔의 CloudWatch 기본 지표를 사용합니다. 이 기본안에서는 별도 수집 EC2, 관리형 모니터링, 외부 공개 Actuator 경로를 추가하지 않습니다.
+`WLP DEV Overview`의 Prometheus·WAS scrape와 `WLP PRD Overview`의 CloudWatch EC2 6대 CPU 지표를 확인했습니다. DEV 사용자 API 패널과 PRD의 ALB·Target Group·EBS·NAT 등 개별 패널은 검증 대기입니다. CloudWatch 기본 알람 7개를 유지합니다. CloudWatch Agent 및 상세 메트릭·로그 수집은 비용을 고려해 보류합니다.
 
 | 방법 | 볼 수 있는 범위 | 비용·접근 조건 | 판단 |
 |---|---|---|---|

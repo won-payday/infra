@@ -167,6 +167,10 @@ bash prd/verify.sh backup
 
 재시작 뒤 A Secondary, B Primary, timeline 2 및 양쪽 LSN `0/3574370`을 확인했습니다. 마지막 `bash prd/verify.sh bootstrap`은 **`EXIT_CODE=0`**이었습니다.
 
+## DEV DB 백업·복원 재검증
+
+2026-12-02 운영 기록. Custom Format 백업과 TOC 조회, 별도 임시 DB 복원 성공. PostgreSQL 17.12 환경에서 원본과 복원 DB의 확장 버전이 일치했고, 양쪽 모두 서비스 테이블은 0개였습니다. 이번 테스트용 DB와 백업을 정리했으며 원본 DB는 유지했습니다. 업무 데이터 정합성과 정기 백업은 검증 범위에 포함되지 않았습니다.
+
 ## 측정 범위
 
-실제 React/Spring Boot, 운영 DDL, HTTPS, PRD Jenkins, 운영 순차 배포·롤백, 상세 모니터링, k6 부하 및 실제 HikariCP/JDBC 재연결은 아직 검증되지 않았습니다. 업무 데이터 정합성·RTO·RPO 역시 미측정입니다. 원본 타임스탬프가 없는 사건 및 전체 중지의 소요 시간은 추정하지 않았습니다. [현재 작업 상태](status.md) · [빈 결과 양식](results-template.md)
+실제 React/Spring Boot, 운영 DDL, HTTPS, 실제 서비스의 PRD Jenkins 배포·순차 교체·롤백, 상세 모니터링, k6 부하 및 실제 HikariCP/JDBC 재연결은 아직 검증되지 않았습니다. 업무 데이터 정합성·RTO·RPO 역시 미측정입니다. 원본 타임스탬프가 없는 사건 및 전체 중지의 소요 시간은 추정하지 않았습니다. [현재 작업 상태](status.md) · [빈 결과 양식](results-template.md)

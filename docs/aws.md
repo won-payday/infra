@@ -56,5 +56,5 @@ bash prd/verify.sh backup
 
 ## 배포·운영 종료
 
-- [스키마 승인 및 복구](db-schema-change.md) → [Jenkins 승인 배포](education-center.md) → [HA·백업·복원 검증](validation-guide.md) → [모니터링](monitoring.md) 순으로 연결합니다.
+- [스키마 승인 및 복구](db-schema-change.md) → [Jenkins 자동 배포](education-center.md) → [HA·백업·복원 검증](validation-guide.md) → [모니터링](monitoring.md) 순으로 연결합니다.
 - EC2를 중지해도 NAT·ALB·EBS 요금이 남습니다. 최종 삭제 시 승인된 백업의 복원 확인 뒤 `bash prd/deploy.sh delete '<스택명>'`을 사용합니다. 보존 대상 EBS·백업 버킷·스냅샷·외부 DNS는 별도로 확인합니다. $150 기준과 Billing 접근 상태는 [현황](status.md)을 봅니다.

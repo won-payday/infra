@@ -14,7 +14,7 @@ flowchart LR
   SSH --> L["호스트 루프백 DB 포트"] --> D
   P["Prometheus · app + monitor"] --> A
   F --> P
-  J --> R["관리자 승인 Digest 배포"] --> W
+  J --> R["Poll SCM · Digest 배포"] --> W
   R --> A
 ```
 
@@ -24,7 +24,7 @@ flowchart LR
 2. **DB 먼저** · 고정 PostgreSQL 17 + pgvector 이미지를 준비하고 데이터 볼륨을 분리했습니다. PostgreSQL 기동과 pgvector를 확인한 뒤 다른 서비스를 올렸습니다. 초기화 SQL은 새 데이터 디렉터리에서만 실행되며 기존 데이터를 유지한 재배포와 구분합니다.
 3. **앱 경로** · React·Spring Boot 이미지가 준비되기 전 Gateway의 경로를 검증할 수 있도록 WEB/WAS Placeholder를 사용했습니다. WEB은 `app`, WAS는 `app`과 `data`, PostgreSQL은 `data`에 둬 서비스의 연결 범위를 드러냅니다.
 4. **운영 도구** · Jenkins Home, Prometheus 기록, Grafana 설정을 데이터 볼륨 또는 설정 파일로 분리했습니다. Prometheus가 내부 WAS Actuator를 수집하고 Grafana가 시각화합니다. 기동과 메트릭 수집은 서비스 별로 확인합니다.
-5. **앱 배포** · 관리자 Pipeline이 승인된 `develop`을 체크아웃하고 빌드·테스트, Docker Hub Push, Digest 기반 Compose 교체를 수행합니다. 기존 WAS 실패 이미지에서 이전 이미지 복구를 실서버에서 확인했습니다. 최신 WEB/WAS와 외부 Webhook 자동 배포는 별도 증빙을 봅니다.
+5. **앱 배포** · Jenkins가 `develop` 변경을 감지하고 Docker Hub Push 뒤 Digest를 배포합니다. BE 무인 배포·자동 롤백과 FE 수동 배포를 확인했습니다. FE 실제 무인 배포는 검증 대기입니다.
 
 ## 2. 왜 한 대, 왜 포트를 분리했나
 
