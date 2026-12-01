@@ -1,13 +1,13 @@
-# WON Life Planning · Infra
+# 우리WON 페이데이 · Infra
 
-공용 개발 환경, 운영 환경, 배포, PostgreSQL, 모니터링과 복구 자동화를 관리합니다. 애플리케이션은 [frontend](https://github.com/won-life-planning/frontend)와 [backend](https://github.com/won-life-planning/backend)에 있습니다.
+공용 개발 환경, 운영 환경, 배포, PostgreSQL, 모니터링과 복구 자동화를 관리합니다. 애플리케이션은 [frontend](https://github.com/won-payday/frontend)와 [backend](https://github.com/won-payday/backend)에 있습니다.
 
 | 찾는 정보 | 위치 |
 |---|---|
 | 저장소 작업에 적용되는 규칙 | [AGENTS.md](AGENTS.md) |
 | Issue·Branch·PR, 검증 기록 및 작업 재개 | [작업 절차](docs/workflow.md) |
 | DEV·PRD 설계, 결정 및 구축 현황 | [인프라 기준](docs/infrastructure.md) |
-| 팀 공통 Issue·PR 양식과 팀 컨벤션 링크 | [조직 공통 양식](https://github.com/won-life-planning/.github) · [팀 컨벤션](https://github.com/won-payday/.github/blob/main/CONTRIBUTING.md) |
+| 팀 공통 Issue·PR 양식과 팀 컨벤션 링크 | [조직 공통 양식](https://github.com/won-payday/.github) · [팀 컨벤션](https://github.com/won-payday/.github/blob/main/CONTRIBUTING.md) |
 
 ## 시작하기
 

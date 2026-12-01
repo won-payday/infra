@@ -1,6 +1,6 @@
 # AGENTS.md · infra
 
-WON Life Planning 인프라 작업은 `/workspace/infra`를 기준으로 진행합니다. 백엔드·프론트엔드·조직 공통 저장소는 참조용이며 변경에는 사용자 승인이 필요합니다.
+우리WON 페이데이 인프라 작업은 `/workspace/infra`를 기준으로 진행합니다. 백엔드·프론트엔드·조직 공통 저장소는 참조용이며 변경에는 사용자 승인이 필요합니다.
 
 공통 기준: [CONTRIBUTING.md](https://github.com/won-payday/.github/blob/main/CONTRIBUTING.md), [공통 AGENTS.md](https://github.com/won-payday/.github/blob/main/AGENTS.md). 조직 PR #4 병합 전에는 기존 Notion 합의와 최신 팀 결정 및 [개정 PR](https://github.com/won-payday/.github/pull/4)을 참조한다.
 
