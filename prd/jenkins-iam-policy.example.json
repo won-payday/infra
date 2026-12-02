@@ -1,0 +1,43 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadWlpPrdStack",
+      "Effect": "Allow",
+      "Action": "cloudformation:DescribeStacks",
+      "Resource": "arn:aws:cloudformation:ap-northeast-2:ACCOUNT_ID:stack/STACK_NAME/*"
+    },
+    {
+      "Sid": "SelectWlpReleaseDocument",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": "arn:aws:ssm:ap-northeast-2:ACCOUNT_ID:document/APP_DEPLOY_DOCUMENT"
+    },
+    {
+      "Sid": "RunOnThisStackAppNodes",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": "arn:aws:ec2:ap-northeast-2:ACCOUNT_ID:instance/*",
+      "Condition": {"StringEquals": {"ssm:resourceTag/WlpEnvironment": "prd", "ssm:resourceTag/WlpReleaseStack": "STACK_NAME"}}
+    },
+    {
+      "Sid": "ReadInvocationAndTargetHealth",
+      "Effect": "Allow",
+      "Action": ["ssm:GetCommandInvocation", "elasticloadbalancing:DescribeTargetHealth"],
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "ap-northeast-2"}}
+    },
+    {
+      "Sid": "DrainAndRegisterWlpTargets",
+      "Effect": "Allow",
+      "Action": ["elasticloadbalancing:RegisterTargets", "elasticloadbalancing:DeregisterTargets"],
+      "Resource": "WEB_TARGET_GROUP_ARN"
+    },
+    {
+      "Sid": "LockWlpRollout",
+      "Effect": "Allow",
+      "Action": ["ssm:PutParameter", "ssm:DeleteParameter"],
+      "Resource": "arn:aws:ssm:ap-northeast-2:ACCOUNT_ID:parameter/STACK_NAME/app-rollout"
+    }
+  ]
+}

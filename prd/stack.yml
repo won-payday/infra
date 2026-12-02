@@ -1,0 +1,1573 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'WLP PRD in Seoul: ALB with optional TLS, six private EC2 nodes, one NAT, retained database data'
+Parameters:
+  CertificateArn:
+    Type: String
+    Default: ''
+    AllowedPattern: (|arn:[^:]+:acm:ap-northeast-2:[0-9]{12}:certificate/[A-Za-z0-9-]+)
+  DomainName:
+    Type: String
+    Default: ''
+    AllowedPattern: '(|[a-zA-Z0-9][a-zA-Z0-9.-]+[a-zA-Z0-9])'
+  HostedZoneId:
+    Type: String
+    Default: ''
+    AllowedPattern: (|Z[A-Z0-9]+)
+  ArtifactBucket:
+    Type: String
+    AllowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
+  ArtifactKey:
+    Type: String
+    AllowedPattern: '[A-Za-z0-9][A-Za-z0-9./_-]*'
+  ArtifactSha256:
+    Type: String
+    AllowedPattern: '[a-f0-9]{64}'
+  SecretPrefix:
+    Type: String
+    Default: /wlp/prd-ha
+    AllowedPattern: /[A-Za-z0-9/_-]+
+  # WAS 신규 부팅에 전달할 비밀값 없는 설정입니다.
+  AiChatProvider:
+    Type: String
+    Default: 'none'
+    AllowedValues: ['none', 'openai']
+  OpenAiModel:
+    Type: String
+    Default: gpt-5-mini
+    AllowedPattern: '[A-Za-z0-9][A-Za-z0-9._:-]{0,127}'
+  VpcPrefix:
+    Type: String
+    Default: '10.43'
+    AllowedPattern: 10\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[0-9]{1,2})
+  AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  ZoneA:
+    Type: String
+    Default: ap-northeast-2a
+    AllowedValues:
+    - ap-northeast-2a
+  ZoneB:
+    Type: String
+    Default: ap-northeast-2c
+    AllowedValues:
+    - ap-northeast-2c
+  WebInstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues:
+    - t3.micro
+    - t3.small
+    - t3.medium
+  WasInstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues:
+    - t3.small
+    - t3.medium
+    - t3.large
+  DbInstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues:
+    - t3.small
+    - t3.medium
+    - t3.large
+  AlarmTopicArn:
+    Type: String
+    Default: ''
+    AllowedPattern: (|arn:[^:]+:sns:ap-northeast-2:[0-9]{12}:[A-Za-z0-9_-]+)
+  PrimarySnapshotId:
+    Type: String
+    Default: ''
+    AllowedPattern: (|snap-[a-f0-9]+)
+  ReplicaSnapshotId:
+    Type: String
+    Default: ''
+    AllowedPattern: (|snap-[a-f0-9]+)
+  DbVolumeGiB:
+    Type: Number
+    Default: 20
+    MinValue: 10
+    MaxValue: 100
+Rules:
+  DomainForCertificate:
+    RuleCondition: {Fn::Not: [{Fn::Equals: [{Ref: CertificateArn}, '']}]}
+    Assertions:
+    - Assert: {Fn::Not: [{Fn::Equals: [{Ref: DomainName}, '']}]}
+      AssertDescription: DomainName is required with CertificateArn so clients can validate TLS.
+  DomainForHostedZone:
+    RuleCondition: {Fn::Not: [{Fn::Equals: [{Ref: HostedZoneId}, '']}]}
+    Assertions:
+    - Assert: {Fn::Not: [{Fn::Equals: [{Ref: DomainName}, '']}]}
+      AssertDescription: DomainName is required with HostedZoneId.
+Conditions:
+  HasCertificate: {Fn::Not: [{Fn::Equals: [{Ref: CertificateArn}, '']}]}
+  HasDomain: {Fn::Not: [{Fn::Equals: [{Ref: DomainName}, '']}]}
+  HasAlarmTopic: {Fn::Not: [{Fn::Equals: [{Ref: AlarmTopicArn}, '']}]}
+  HasPrimarySnapshot: {Fn::Not: [{Fn::Equals: [{Ref: PrimarySnapshotId}, '']}]}
+  HasReplicaSnapshot: {Fn::Not: [{Fn::Equals: [{Ref: ReplicaSnapshotId}, '']}]}
+  UseHostedZone:
+    Fn::Not:
+    - Fn::Equals:
+      - Ref: HostedZoneId
+      - ''
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock:
+        Fn::Sub: ${VpcPrefix}.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-vpc
+      - Key: Project
+        Value: WLP
+  Igw:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-igw
+      - Key: Project
+        Value: WLP
+  IgwAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId:
+        Ref: Vpc
+      InternetGatewayId:
+        Ref: Igw
+  PublicA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock:
+        Fn::Sub: ${VpcPrefix}.1.0/24
+      AvailabilityZone:
+        Ref: ZoneA
+      MapPublicIpOnLaunch: false
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-publica
+      - Key: Project
+        Value: WLP
+  PublicARouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: PublicA
+      RouteTableId:
+        Ref: PublicRouteTable
+  WebA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock:
+        Fn::Sub: ${VpcPrefix}.11.0/24
+      AvailabilityZone:
+        Ref: ZoneA
+      MapPublicIpOnLaunch: false
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-weba
+      - Key: Project
+        Value: WLP
+  WebARouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: WebA
+      RouteTableId:
+        Ref: PrivateRouteTable
+  WasA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock:
+        Fn::Sub: ${VpcPrefix}.21.0/24
+      AvailabilityZone:
+        Ref: ZoneA
+      MapPublicIpOnLaunch: false
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-wasa
+      - Key: Project
+        Value: WLP
+  WasARouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: WasA
+      RouteTableId:
+        Ref: PrivateRouteTable
+  DbA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock:
+        Fn::Sub: ${VpcPrefix}.31.0/24
+      AvailabilityZone:
+        Ref: ZoneA
+      MapPublicIpOnLaunch: false
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-dba
+      - Key: Project
+        Value: WLP
+  DbARouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: DbA
+      RouteTableId:
+        Ref: PrivateRouteTable
+  PublicB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock:
+        Fn::Sub: ${VpcPrefix}.2.0/24
+      AvailabilityZone:
+        Ref: ZoneB
+      MapPublicIpOnLaunch: false
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-publicb
+      - Key: Project
+        Value: WLP
+  PublicBRouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: PublicB
+      RouteTableId:
+        Ref: PublicRouteTable
+  WebB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock:
+        Fn::Sub: ${VpcPrefix}.12.0/24
+      AvailabilityZone:
+        Ref: ZoneB
+      MapPublicIpOnLaunch: false
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-webb
+      - Key: Project
+        Value: WLP
+  WebBRouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: WebB
+      RouteTableId:
+        Ref: PrivateRouteTable
+  WasB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock:
+        Fn::Sub: ${VpcPrefix}.22.0/24
+      AvailabilityZone:
+        Ref: ZoneB
+      MapPublicIpOnLaunch: false
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-wasb
+      - Key: Project
+        Value: WLP
+  WasBRouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: WasB
+      RouteTableId:
+        Ref: PrivateRouteTable
+  DbB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock:
+        Fn::Sub: ${VpcPrefix}.32.0/24
+      AvailabilityZone:
+        Ref: ZoneB
+      MapPublicIpOnLaunch: false
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-dbb
+      - Key: Project
+        Value: WLP
+  DbBRouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: DbB
+      RouteTableId:
+        Ref: PrivateRouteTable
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId:
+        Ref: Vpc
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-public-route
+      - Key: Project
+        Value: WLP
+  PrivateRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId:
+        Ref: Vpc
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-private-route
+      - Key: Project
+        Value: WLP
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId:
+        Ref: PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId:
+        Ref: Igw
+    DependsOn: IgwAttachment
+  NatEip:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-nat-ip
+      - Key: Project
+        Value: WLP
+    DependsOn: IgwAttachment
+  Nat:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId:
+        Fn::GetAtt:
+        - NatEip
+        - AllocationId
+      SubnetId:
+        Ref: PublicA
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-nat-a
+      - Key: Project
+        Value: WLP
+    DependsOn: PublicDefaultRoute
+  PrivateDefaultRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId:
+        Ref: PrivateRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId:
+        Ref: Nat
+  S3Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId:
+        Ref: Vpc
+      ServiceName:
+        Fn::Sub: com.amazonaws.${AWS::Region}.s3
+      VpcEndpointType: Gateway
+      RouteTableIds:
+      - Ref: PrivateRouteTable
+  AlbSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId:
+        Ref: Vpc
+      GroupDescription: WLP Alb ingress
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-alb-sg
+      - Key: Project
+        Value: WLP
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 80
+        ToPort: 80
+        DestinationSecurityGroupId:
+          Ref: WebSg
+  WebSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId:
+        Ref: Vpc
+      GroupDescription: WLP Web ingress
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-web-sg
+      - Key: Project
+        Value: WLP
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIp: 0.0.0.0/0
+  WasSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId:
+        Ref: Vpc
+      GroupDescription: WLP Was ingress
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-was-sg
+      - Key: Project
+        Value: WLP
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIp: 0.0.0.0/0
+  PrimarySg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId:
+        Ref: Vpc
+      GroupDescription: WLP Primary ingress
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-primary-sg
+      - Key: Project
+        Value: WLP
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIp: 0.0.0.0/0
+  ReplicaSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId:
+        Ref: Vpc
+      GroupDescription: WLP Replica ingress
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-replica-sg
+      - Key: Project
+        Value: WLP
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIp: 0.0.0.0/0
+  DbFenceSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: {Ref: Vpc}
+      GroupDescription: WLP fenced DB - SSM HTTPS only, no database traffic
+      SecurityGroupEgress:
+      - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+  AlbHttp:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId:
+        Ref: AlbSg
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+      CidrIp: 0.0.0.0/0
+  AlbHttps:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: HasCertificate
+    Properties:
+      GroupId:
+        Ref: AlbSg
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      CidrIp: 0.0.0.0/0
+  WebFromAlb:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId:
+        Ref: WebSg
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+      SourceSecurityGroupId:
+        Ref: AlbSg
+  WasFromWeb:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId:
+        Ref: WasSg
+      IpProtocol: tcp
+      FromPort: 8080
+      ToPort: 8080
+      SourceSecurityGroupId:
+        Ref: WebSg
+  PrimaryFromWas:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId:
+        Ref: PrimarySg
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      SourceSecurityGroupId:
+        Ref: WasSg
+  PrimaryFromReplica:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId:
+        Ref: PrimarySg
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      SourceSecurityGroupId:
+        Ref: ReplicaSg
+  WebToWas:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId:
+        Ref: WebSg
+      IpProtocol: tcp
+      FromPort: 8080
+      ToPort: 8080
+      DestinationSecurityGroupId:
+        Ref: WasSg
+  WasToPrimary:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId:
+        Ref: WasSg
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      DestinationSecurityGroupId:
+        Ref: PrimarySg
+  ReplicaToPrimary:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId:
+        Ref: ReplicaSg
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      DestinationSecurityGroupId:
+        Ref: PrimarySg
+  ReplicaFromWas:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: {Ref: ReplicaSg}
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      SourceSecurityGroupId: {Ref: WasSg}
+  ReplicaFromPrimary:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: {Ref: ReplicaSg}
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      SourceSecurityGroupId: {Ref: PrimarySg}
+  WasToReplica:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: {Ref: WasSg}
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      DestinationSecurityGroupId: {Ref: ReplicaSg}
+  PrimaryToReplica:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: {Ref: PrimarySg}
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      DestinationSecurityGroupId: {Ref: ReplicaSg}
+  MonitorSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: {Ref: Vpc}
+      GroupDescription: Internal pg_auto_failover monitor on Web B
+      SecurityGroupEgress:
+      - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, DestinationSecurityGroupId: {Ref: PrimarySg}}
+      - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, DestinationSecurityGroupId: {Ref: ReplicaSg}}
+  MonitorFromPrimary:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: {Ref: MonitorSg}
+      SourceSecurityGroupId: {Ref: PrimarySg}
+      IpProtocol: tcp
+      FromPort: 5500
+      ToPort: 5500
+  DbFromMonitorPrimary:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: {Ref: PrimarySg}
+      SourceSecurityGroupId: {Ref: MonitorSg}
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+  DbToMonitorPrimary:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: {Ref: PrimarySg}
+      DestinationSecurityGroupId: {Ref: MonitorSg}
+      IpProtocol: tcp
+      FromPort: 5500
+      ToPort: 5500
+  MonitorFromReplica:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: {Ref: MonitorSg}
+      SourceSecurityGroupId: {Ref: ReplicaSg}
+      IpProtocol: tcp
+      FromPort: 5500
+      ToPort: 5500
+  DbFromMonitorReplica:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: {Ref: ReplicaSg}
+      SourceSecurityGroupId: {Ref: MonitorSg}
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+  DbToMonitorReplica:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: {Ref: ReplicaSg}
+      DestinationSecurityGroupId: {Ref: MonitorSg}
+      IpProtocol: tcp
+      FromPort: 5500
+      ToPort: 5500
+  BackupBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+        - ServerSideEncryptionByDefault:
+            SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+        - Id: ExpireLogicalBackups
+          Prefix: postgres/
+          Status: Enabled
+          ExpirationInDays: 30
+          AbortIncompleteMultipartUpload: {DaysAfterInitiation: 7}
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-db-backups
+      - Key: Project
+        Value: WLP
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+  WebRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ec2.amazonaws.com
+          Action: sts:AssumeRole
+      Policies:
+      - PolicyName: wlp-node
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action:
+            - ssm:UpdateInstanceInformation
+            - ssmmessages:CreateControlChannel
+            - ssmmessages:CreateDataChannel
+            - ssmmessages:OpenControlChannel
+            - ssmmessages:OpenDataChannel
+            Resource: '*'
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource:
+              Fn::Sub: arn:${AWS::Partition}:s3:::${ArtifactBucket}/${ArtifactKey}
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource:
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/registry-user
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/registry-token
+  WebProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+      - Ref: WebRole
+  MonitorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ec2.amazonaws.com
+          Action: sts:AssumeRole
+      Policies:
+      - PolicyName: wlp-node
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action:
+            - ssm:UpdateInstanceInformation
+            - ssmmessages:CreateControlChannel
+            - ssmmessages:CreateDataChannel
+            - ssmmessages:OpenControlChannel
+            - ssmmessages:OpenDataChannel
+            Resource: '*'
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource:
+              Fn::Sub: arn:${AWS::Partition}:s3:::${ArtifactBucket}/${ArtifactKey}
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource:
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/registry-user
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/registry-token
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/ha-monitor
+  MonitorProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+      - Ref: MonitorRole
+  WasRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ec2.amazonaws.com
+          Action: sts:AssumeRole
+      Policies:
+      - PolicyName: wlp-node
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action:
+            - ssm:UpdateInstanceInformation
+            - ssmmessages:CreateControlChannel
+            - ssmmessages:CreateDataChannel
+            - ssmmessages:OpenControlChannel
+            - ssmmessages:OpenDataChannel
+            Resource: '*'
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource:
+              Fn::Sub: arn:${AWS::Partition}:s3:::${ArtifactBucket}/${ArtifactKey}
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource:
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/app
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/jwt
+            # OpenAI 키 조회는 WAS 역할과 이 파라미터에 한정합니다.
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/openai-api-key
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/registry-user
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/registry-token
+  WasProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+      - Ref: WasRole
+  PrimaryRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ec2.amazonaws.com
+          Action: sts:AssumeRole
+      Policies:
+      - PolicyName: wlp-node
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action:
+            - ssm:UpdateInstanceInformation
+            - ssmmessages:CreateControlChannel
+            - ssmmessages:CreateDataChannel
+            - ssmmessages:OpenControlChannel
+            - ssmmessages:OpenDataChannel
+            Resource: '*'
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource:
+              Fn::Sub: arn:${AWS::Partition}:s3:::${ArtifactBucket}/${ArtifactKey}
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource:
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/app
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/replication
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/ha-monitor
+          - Effect: Allow
+            Action:
+            - s3:PutObject
+            - s3:GetObject
+            - s3:AbortMultipartUpload
+            Resource:
+              Fn::Sub: ${BackupBucket.Arn}/postgres/*
+  PrimaryProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+      - Ref: PrimaryRole
+  ReplicaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ec2.amazonaws.com
+          Action: sts:AssumeRole
+      Policies:
+      - PolicyName: wlp-node
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action:
+            - ssm:UpdateInstanceInformation
+            - ssmmessages:CreateControlChannel
+            - ssmmessages:CreateDataChannel
+            - ssmmessages:OpenControlChannel
+            - ssmmessages:OpenDataChannel
+            Resource: '*'
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource:
+              Fn::Sub: arn:${AWS::Partition}:s3:::${ArtifactBucket}/${ArtifactKey}
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource:
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/replication
+            - Fn::Sub: arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretPrefix}/ha-monitor
+          - Effect: Allow
+            Action: [s3:PutObject, s3:GetObject, s3:AbortMultipartUpload]
+            Resource:
+              Fn::Sub: ${BackupBucket.Arn}/postgres/*
+  ReplicaProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+      - Ref: ReplicaRole
+  PrimaryVolume:
+    Type: AWS::EC2::Volume
+    Properties:
+      AvailabilityZone:
+        Ref: ZoneA
+      Encrypted: true
+      Size:
+        Ref: DbVolumeGiB
+      VolumeType: gp3
+      SnapshotId: {Fn::If: [HasPrimarySnapshot, {Ref: PrimarySnapshotId}, {Ref: 'AWS::NoValue'}]}
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-primary-pgdata
+      - Key: Project
+        Value: WLP
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+  ReplicaVolume:
+    Type: AWS::EC2::Volume
+    Properties:
+      AvailabilityZone:
+        Ref: ZoneB
+      Encrypted: true
+      Size:
+        Ref: DbVolumeGiB
+      VolumeType: gp3
+      SnapshotId: {Fn::If: [HasReplicaSnapshot, {Ref: ReplicaSnapshotId}, {Ref: 'AWS::NoValue'}]}
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-replica-pgdata
+      - Key: Project
+        Value: WLP
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+  WebNodeA:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId:
+        Ref: AmiId
+      InstanceType:
+        Ref: WebInstanceType
+      IamInstanceProfile:
+        Ref: WebProfile
+      NetworkInterfaces:
+      - DeviceIndex: '0'
+        AssociatePublicIpAddress: false
+        SubnetId:
+          Ref: WebA
+        GroupSet:
+        - Ref: WebSg
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+        HttpPutResponseHopLimit: 1
+      CreditSpecification:
+        CPUCredits: standard
+      BlockDeviceMappings:
+      - DeviceName: /dev/xvda
+        Ebs:
+          Encrypted: true
+          VolumeType: gp3
+          VolumeSize: 12
+          DeleteOnTermination: true
+      UserData:
+        Fn::Base64:
+          Fn::Sub: "#!/bin/bash\nset -euo pipefail\numask 077\ninstall -d -m 0700 /opt/wlp\nfor attempt in $(seq\
+            \ 1 18); do\n    if aws s3 cp 's3://${ArtifactBucket}/${ArtifactKey}' /opt/wlp/bundle.tgz --region '${AWS::Region}'\
+            \ --only-show-errors; then\n        break\n    fi\n    sleep 5\ndone\nprintf '%s  %s\\n' '${ArtifactSha256}'\
+            \ /opt/wlp/bundle.tgz | sha256sum -c -\ntar -xzf /opt/wlp/bundle.tgz -C /opt/wlp\nbash /opt/wlp/prd/node.sh\
+            \ 'web' '${AWS::Region}' '${SecretPrefix}' '${VpcPrefix}' '-' '-'\n"
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-webnodea
+      - Key: Project
+        Value: WLP
+      - Key: WlpEnvironment
+        Value: prd
+      - Key: WlpReleaseStack
+        Value: {Ref: AWS::StackName}
+    DependsOn:
+    - PrivateDefaultRoute
+    - S3Endpoint
+    - WebARouteAssociation
+  WebNodeAStatusAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: 'WLP node status check failed: WebNodeA'
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions:
+      - Name: InstanceId
+        Value:
+          Ref: WebNodeA
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 1
+      EvaluationPeriods: 2
+      Period: 300
+      Statistic: Maximum
+      TreatMissingData: missing
+      AlarmActions: {Fn::If: [HasAlarmTopic, [{Ref: AlarmTopicArn}], {Ref: 'AWS::NoValue'}]}
+  WebNodeB:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId:
+        Ref: AmiId
+      InstanceType:
+        Ref: WebInstanceType
+      IamInstanceProfile:
+        Ref: MonitorProfile
+      NetworkInterfaces:
+      - DeviceIndex: '0'
+        AssociatePublicIpAddress: false
+        SubnetId:
+          Ref: WebB
+        GroupSet:
+        - Ref: WebSg
+        - Ref: MonitorSg
+        PrivateIpAddress: {Fn::Sub: "${VpcPrefix}.12.10"}
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+        HttpPutResponseHopLimit: 1
+      CreditSpecification:
+        CPUCredits: standard
+      BlockDeviceMappings:
+      - DeviceName: /dev/xvda
+        Ebs:
+          Encrypted: true
+          VolumeType: gp3
+          VolumeSize: 12
+          DeleteOnTermination: true
+      UserData:
+        Fn::Base64:
+          Fn::Sub: "#!/bin/bash\nset -euo pipefail\numask 077\ninstall -d -m 0700 /opt/wlp\nfor attempt in $(seq\
+            \ 1 18); do\n    if aws s3 cp 's3://${ArtifactBucket}/${ArtifactKey}' /opt/wlp/bundle.tgz --region '${AWS::Region}'\
+            \ --only-show-errors; then\n        break\n    fi\n    sleep 5\ndone\nprintf '%s  %s\\n' '${ArtifactSha256}'\
+            \ /opt/wlp/bundle.tgz | sha256sum -c -\ntar -xzf /opt/wlp/bundle.tgz -C /opt/wlp\nbash /opt/wlp/prd/node.sh\
+            \ 'web' '${AWS::Region}' '${SecretPrefix}' '${VpcPrefix}' '-' '-' '${AWS::StackName}' 'yes'\n"
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-webnodeb
+      - Key: Project
+        Value: WLP
+      - Key: WlpEnvironment
+        Value: prd
+      - Key: WlpReleaseStack
+        Value: {Ref: AWS::StackName}
+    DependsOn:
+    - PrivateDefaultRoute
+    - S3Endpoint
+    - WebBRouteAssociation
+  WebNodeBStatusAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: 'WLP node status check failed: WebNodeB'
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions:
+      - Name: InstanceId
+        Value:
+          Ref: WebNodeB
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 1
+      EvaluationPeriods: 2
+      Period: 300
+      Statistic: Maximum
+      TreatMissingData: missing
+      AlarmActions: {Fn::If: [HasAlarmTopic, [{Ref: AlarmTopicArn}], {Ref: 'AWS::NoValue'}]}
+  WasNodeA:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId:
+        Ref: AmiId
+      InstanceType:
+        Ref: WasInstanceType
+      IamInstanceProfile:
+        Ref: WasProfile
+      NetworkInterfaces:
+      - DeviceIndex: '0'
+        AssociatePublicIpAddress: false
+        SubnetId:
+          Ref: WasA
+        GroupSet:
+        - Ref: WasSg
+        PrivateIpAddress:
+          Fn::Sub: ${VpcPrefix}.21.10
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+        HttpPutResponseHopLimit: 1
+      CreditSpecification:
+        CPUCredits: standard
+      BlockDeviceMappings:
+      - DeviceName: /dev/xvda
+        Ebs:
+          Encrypted: true
+          VolumeType: gp3
+          VolumeSize: 12
+          DeleteOnTermination: true
+      UserData:
+        Fn::Base64:
+          Fn::Sub: "#!/bin/bash\nset -euo pipefail\numask 077\ninstall -d -m 0700 /opt/wlp\nfor attempt in $(seq\
+            \ 1 18); do\n    if aws s3 cp 's3://${ArtifactBucket}/${ArtifactKey}' /opt/wlp/bundle.tgz --region '${AWS::Region}'\
+            \ --only-show-errors; then\n        break\n    fi\n    sleep 5\ndone\nprintf '%s  %s\\n' '${ArtifactSha256}'\
+            \ /opt/wlp/bundle.tgz | sha256sum -c -\ntar -xzf /opt/wlp/bundle.tgz -C /opt/wlp\nbash /opt/wlp/prd/node.sh\
+            \ 'was' '${AWS::Region}' '${SecretPrefix}' '${VpcPrefix}' '-' '-' '${AWS::StackName}' 'no' '${AiChatProvider}' '${OpenAiModel}'\n"
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-wasnodea
+      - Key: Project
+        Value: WLP
+      - Key: WlpEnvironment
+        Value: prd
+      - Key: WlpReleaseStack
+        Value: {Ref: AWS::StackName}
+    DependsOn:
+    - PrivateDefaultRoute
+    - S3Endpoint
+    - WasARouteAssociation
+  WasNodeAStatusAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: 'WLP node status check failed: WasNodeA'
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions:
+      - Name: InstanceId
+        Value:
+          Ref: WasNodeA
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 1
+      EvaluationPeriods: 2
+      Period: 300
+      Statistic: Maximum
+      TreatMissingData: missing
+      AlarmActions: {Fn::If: [HasAlarmTopic, [{Ref: AlarmTopicArn}], {Ref: 'AWS::NoValue'}]}
+  WasNodeB:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId:
+        Ref: AmiId
+      InstanceType:
+        Ref: WasInstanceType
+      IamInstanceProfile:
+        Ref: WasProfile
+      NetworkInterfaces:
+      - DeviceIndex: '0'
+        AssociatePublicIpAddress: false
+        SubnetId:
+          Ref: WasB
+        GroupSet:
+        - Ref: WasSg
+        PrivateIpAddress:
+          Fn::Sub: ${VpcPrefix}.22.10
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+        HttpPutResponseHopLimit: 1
+      CreditSpecification:
+        CPUCredits: standard
+      BlockDeviceMappings:
+      - DeviceName: /dev/xvda
+        Ebs:
+          Encrypted: true
+          VolumeType: gp3
+          VolumeSize: 12
+          DeleteOnTermination: true
+      UserData:
+        Fn::Base64:
+          Fn::Sub: "#!/bin/bash\nset -euo pipefail\numask 077\ninstall -d -m 0700 /opt/wlp\nfor attempt in $(seq\
+            \ 1 18); do\n    if aws s3 cp 's3://${ArtifactBucket}/${ArtifactKey}' /opt/wlp/bundle.tgz --region '${AWS::Region}'\
+            \ --only-show-errors; then\n        break\n    fi\n    sleep 5\ndone\nprintf '%s  %s\\n' '${ArtifactSha256}'\
+            \ /opt/wlp/bundle.tgz | sha256sum -c -\ntar -xzf /opt/wlp/bundle.tgz -C /opt/wlp\nbash /opt/wlp/prd/node.sh\
+            \ 'was' '${AWS::Region}' '${SecretPrefix}' '${VpcPrefix}' '-' '-' '${AWS::StackName}' 'no' '${AiChatProvider}' '${OpenAiModel}'\n"
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-wasnodeb
+      - Key: Project
+        Value: WLP
+      - Key: WlpEnvironment
+        Value: prd
+      - Key: WlpReleaseStack
+        Value: {Ref: AWS::StackName}
+    DependsOn:
+    - PrivateDefaultRoute
+    - S3Endpoint
+    - WasBRouteAssociation
+  WasNodeBStatusAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: 'WLP node status check failed: WasNodeB'
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions:
+      - Name: InstanceId
+        Value:
+          Ref: WasNodeB
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 1
+      EvaluationPeriods: 2
+      Period: 300
+      Statistic: Maximum
+      TreatMissingData: missing
+      AlarmActions: {Fn::If: [HasAlarmTopic, [{Ref: AlarmTopicArn}], {Ref: 'AWS::NoValue'}]}
+  PrimaryNode:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId:
+        Ref: AmiId
+      InstanceType:
+        Ref: DbInstanceType
+      IamInstanceProfile:
+        Ref: PrimaryProfile
+      NetworkInterfaces:
+      - DeviceIndex: '0'
+        AssociatePublicIpAddress: false
+        SubnetId:
+          Ref: DbA
+        GroupSet:
+        - Ref: PrimarySg
+        PrivateIpAddress:
+          Fn::Sub: ${VpcPrefix}.31.10
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+        HttpPutResponseHopLimit: 1
+      CreditSpecification:
+        CPUCredits: standard
+      BlockDeviceMappings:
+      - DeviceName: /dev/xvda
+        Ebs:
+          Encrypted: true
+          VolumeType: gp3
+          VolumeSize: 12
+          DeleteOnTermination: true
+      UserData:
+        Fn::Base64:
+          Fn::Sub: "#!/bin/bash\nset -euo pipefail\numask 077\ninstall -d -m 0700 /opt/wlp\nfor attempt in $(seq\
+            \ 1 18); do\n    if aws s3 cp 's3://${ArtifactBucket}/${ArtifactKey}' /opt/wlp/bundle.tgz --region '${AWS::Region}'\
+            \ --only-show-errors; then\n        break\n    fi\n    sleep 5\ndone\nprintf '%s  %s\\n' '${ArtifactSha256}'\
+            \ /opt/wlp/bundle.tgz | sha256sum -c -\ntar -xzf /opt/wlp/bundle.tgz -C /opt/wlp\nbash /opt/wlp/prd/node.sh\
+            \ 'primary' '${AWS::Region}' '${SecretPrefix}' '${VpcPrefix}' '${PrimaryVolume}' '${BackupBucket}' '${AWS::StackName}'\n"
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-primarynode
+      - Key: Project
+        Value: WLP
+    DependsOn:
+    - PrivateDefaultRoute
+    - S3Endpoint
+    - DbARouteAssociation
+  PrimaryNodeStatusAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: 'WLP node status check failed: PrimaryNode'
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions:
+      - Name: InstanceId
+        Value:
+          Ref: PrimaryNode
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 1
+      EvaluationPeriods: 2
+      Period: 300
+      Statistic: Maximum
+      TreatMissingData: missing
+      AlarmActions: {Fn::If: [HasAlarmTopic, [{Ref: AlarmTopicArn}], {Ref: 'AWS::NoValue'}]}
+  PrimaryAttachment:
+    Type: AWS::EC2::VolumeAttachment
+    Properties:
+      InstanceId:
+        Ref: PrimaryNode
+      VolumeId:
+        Ref: PrimaryVolume
+      Device: /dev/sdf
+  ReplicaNode:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId:
+        Ref: AmiId
+      InstanceType:
+        Ref: DbInstanceType
+      IamInstanceProfile:
+        Ref: ReplicaProfile
+      NetworkInterfaces:
+      - DeviceIndex: '0'
+        AssociatePublicIpAddress: false
+        SubnetId:
+          Ref: DbB
+        GroupSet:
+        - Ref: ReplicaSg
+        PrivateIpAddress:
+          Fn::Sub: ${VpcPrefix}.32.10
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+        HttpPutResponseHopLimit: 1
+      CreditSpecification:
+        CPUCredits: standard
+      BlockDeviceMappings:
+      - DeviceName: /dev/xvda
+        Ebs:
+          Encrypted: true
+          VolumeType: gp3
+          VolumeSize: 12
+          DeleteOnTermination: true
+      UserData:
+        Fn::Base64:
+          Fn::Sub: "#!/bin/bash\nset -euo pipefail\numask 077\ninstall -d -m 0700 /opt/wlp\nfor attempt in $(seq\
+            \ 1 18); do\n    if aws s3 cp 's3://${ArtifactBucket}/${ArtifactKey}' /opt/wlp/bundle.tgz --region '${AWS::Region}'\
+            \ --only-show-errors; then\n        break\n    fi\n    sleep 5\ndone\nprintf '%s  %s\\n' '${ArtifactSha256}'\
+            \ /opt/wlp/bundle.tgz | sha256sum -c -\ntar -xzf /opt/wlp/bundle.tgz -C /opt/wlp\nbash /opt/wlp/prd/node.sh\
+            \ 'replica' '${AWS::Region}' '${SecretPrefix}' '${VpcPrefix}' '${ReplicaVolume}' '${BackupBucket}' '${AWS::StackName}'\n"
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-replicanode
+      - Key: Project
+        Value: WLP
+    DependsOn:
+    - PrivateDefaultRoute
+    - S3Endpoint
+    - DbBRouteAssociation
+  ReplicaNodeStatusAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: 'WLP node status check failed: ReplicaNode'
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions:
+      - Name: InstanceId
+        Value:
+          Ref: ReplicaNode
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 1
+      EvaluationPeriods: 2
+      Period: 300
+      Statistic: Maximum
+      TreatMissingData: missing
+      AlarmActions: {Fn::If: [HasAlarmTopic, [{Ref: AlarmTopicArn}], {Ref: 'AWS::NoValue'}]}
+  ReplicaAttachment:
+    Type: AWS::EC2::VolumeAttachment
+    Properties:
+      InstanceId:
+        Ref: ReplicaNode
+      VolumeId:
+        Ref: ReplicaVolume
+      Device: /dev/sdf
+  Alb:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Type: application
+      LoadBalancerAttributes:
+      - Key: idle_timeout.timeout_seconds
+        Value: '150'
+      Scheme: internet-facing
+      Subnets:
+      - Ref: PublicA
+      - Ref: PublicB
+      SecurityGroups:
+      - Ref: AlbSg
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-alb
+      - Key: Project
+        Value: WLP
+    DependsOn:
+    - PublicDefaultRoute
+    - PublicARouteAssociation
+    - PublicBRouteAssociation
+  AppDeployDocument:
+    Type: AWS::SSM::Document
+    Properties:
+      DocumentType: Command
+      DocumentFormat: YAML
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: '2.2'
+        description: WLP PRD bounded WEB/WAS deployment commands
+        parameters:
+          Operation:
+            type: String
+            allowedValues: [deploy, rollback, recover, probe, status]
+            interpolationType: ENV_VAR
+          Digest:
+            type: String
+            default: ''
+            allowedPattern: '^(quipu1/won-payday@sha256:[a-f0-9]{64})?$'
+            interpolationType: ENV_VAR
+        mainSteps:
+        - action: aws:runShellScript
+          name: RunWlpRelease
+          inputs:
+            timeoutSeconds: '420'
+            runCommand:
+            - 'set -eu'
+            - 'exec /bin/bash /opt/wlp/prd/replace-app.sh "$SSM_Operation" "${SSM_Digest:-}"'
+  WebTargets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId:
+        Ref: Vpc
+      Protocol: HTTP
+      Port: 80
+      TargetType: instance
+      HealthCheckPath: /healthz
+      HealthCheckIntervalSeconds: 15
+      TargetGroupAttributes:
+      - Key: deregistration_delay.timeout_seconds
+        Value: '30'
+      HealthyThresholdCount: 2
+      Targets:
+      - Id:
+          Ref: WebNodeA
+      - Id:
+          Ref: WebNodeB
+  Https:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Condition: HasCertificate
+    Properties:
+      LoadBalancerArn:
+        Ref: Alb
+      Port: 443
+      Protocol: HTTPS
+      Certificates:
+      - CertificateArn:
+          Ref: CertificateArn
+      SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+      DefaultActions:
+      - Type: forward
+        TargetGroupArn:
+          Ref: WebTargets
+  Http:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn:
+        Ref: Alb
+      Port: 80
+      Protocol: HTTP
+      # 동일 HTTP Listener를 유지하고 기본 동작만 HTTPS 전환 시 갱신합니다.
+      DefaultActions:
+        Fn::If:
+        - HasCertificate
+        - - Type: redirect
+            RedirectConfig:
+              Protocol: HTTPS
+              Port: '443'
+              Host: {Fn::If: [HasDomain, {Ref: DomainName}, '#{host}']}
+              StatusCode: HTTP_301
+        - - Type: forward
+            TargetGroupArn: {Ref: WebTargets}
+  Dns:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId:
+        Ref: HostedZoneId
+      Name:
+        Ref: DomainName
+      Type: A
+      AliasTarget:
+        DNSName:
+          Fn::GetAtt:
+          - Alb
+          - DNSName
+        HostedZoneId:
+          Fn::GetAtt:
+          - Alb
+          - CanonicalHostedZoneID
+        EvaluateTargetHealth: true
+    Condition: UseHostedZone
+  UnhealthyWeb:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: One or more WLP WEB targets unhealthy
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+      - Name: LoadBalancer
+        Value:
+          Fn::GetAtt:
+          - Alb
+          - LoadBalancerFullName
+      - Name: TargetGroup
+        Value:
+          Fn::GetAtt:
+          - WebTargets
+          - TargetGroupFullName
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 1
+      EvaluationPeriods: 2
+      Period: 60
+      Statistic: Maximum
+      TreatMissingData: missing
+      AlarmActions: {Fn::If: [HasAlarmTopic, [{Ref: AlarmTopicArn}], {Ref: 'AWS::NoValue'}]}
+Outputs:
+  AppDeployDocument:
+    Value: {Ref: AppDeployDocument}
+  DbFenceGroup:
+    Value: {Ref: DbFenceSg}
+  PrimaryGroup:
+    Value: {Ref: PrimarySg}
+  ReplicaGroup:
+    Value: {Ref: ReplicaSg}
+  PrimaryPrivateIp:
+    Value: {Fn::GetAtt: [PrimaryNode, PrivateIp]}
+  ReplicaPrivateIp:
+    Value: {Fn::GetAtt: [ReplicaNode, PrivateIp]}
+  UsedAmiId:
+    Value:
+      Ref: AmiId
+  HttpsUrl:
+    Condition: HasCertificate
+    Value:
+      Fn::Sub: https://${DomainName}
+  ServiceUrl:
+    Value:
+      Fn::If:
+      - HasCertificate
+      - Fn::Sub: https://${DomainName}
+      - Fn::If:
+        - HasDomain
+        - Fn::Sub: http://${DomainName}
+        - Fn::Sub: http://${Alb.DNSName}
+  LoadBalancerDns:
+    Value:
+      Fn::GetAtt:
+      - Alb
+      - DNSName
+  WebTargetGroup:
+    Value:
+      Ref: WebTargets
+  WebA:
+    Value:
+      Ref: WebNodeA
+  WebB:
+    Value:
+      Ref: WebNodeB
+  WasA:
+    Value:
+      Ref: WasNodeA
+  WasB:
+    Value:
+      Ref: WasNodeB
+  Primary:
+    Value:
+      Ref: PrimaryNode
+  Replica:
+    Value:
+      Ref: ReplicaNode
+  BackupBucketName:
+    Value:
+      Ref: BackupBucket
+  PrimaryVolumeId:
+    Value:
+      Ref: PrimaryVolume
+  ReplicaVolumeId:
+    Value:
+      Ref: ReplicaVolume
+  WebAlarm:
+    Value:
+      Ref: UnhealthyWeb

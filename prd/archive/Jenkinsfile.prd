@@ -1,0 +1,105 @@
+pipeline {
+    agent { label 'wlp-prd-release' }
+    options {
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+        timeout(time: 50, unit: 'MINUTES')
+    }
+    parameters {
+        string(name: 'SOURCE_SHA', defaultValue: '', description: '리뷰 완료한 main의 전체 Git SHA')
+        booleanParam(name: 'DEPLOY_PRD', defaultValue: false, description: '검증 완료된 PRD에 순차 배포')
+    }
+    stages {
+        stage('Checkout reviewed main') {
+            steps {
+                script {
+                    def protectedMain = env.WLP_PRD_PROTECTED_MAIN == 'true'
+                    def manualSha = params.SOURCE_SHA?.trim()
+                    if (manualSha ? !(manualSha ==~ /[a-f0-9]{40}/) : !protectedMain) {
+                        error('Reviewed Git SHA is required unless protected main polling is enabled')
+                    }
+                    if (!(env.WLP_RELEASE_ROLE in ['web', 'was'])) {
+                        error('Set the job release role')
+                    }
+                    def repo = env.WLP_RELEASE_ROLE == 'was' ? 'backend' : 'frontend'
+                    deleteDir()
+                    checkout scmGit(
+                        branches: [[name: manualSha ?: '*/main']],
+                        userRemoteConfigs: [[credentialsId: 'github-pat',
+                            refspec: '+refs/heads/main:refs/remotes/origin/main',
+                            url: "https://github.com/won-payday/${repo}.git"]])
+                    def checkedOut = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
+                    def main = sh(script: 'git rev-parse refs/remotes/origin/main', returnStdout: true).trim()
+                    if (!(checkedOut ==~ /[a-f0-9]{40}/) || checkedOut != main || (manualSha && checkedOut != manualSha)) {
+                        error('Checkout must match the reviewed main revision')
+                    }
+                    env.WLP_RELEASE_SHA = checkedOut
+                    env.IMAGE = "quipu1/won-payday:${env.WLP_RELEASE_ROLE}-prd-${checkedOut}"
+                }
+            }
+        }
+        stage('Build and test') {
+            steps {
+                script { env.WLP_NOTIFY_PHASE = 'build-test' }
+                // 각 앱 Dockerfile의 테스트 단계가 실패하면 Push가 실행되지 않습니다.
+                sh 'docker build --platform linux/amd64 -t "$IMAGE" .'
+            }
+        }
+        stage('Push digest') {
+            steps {
+                script { env.WLP_NOTIFY_PHASE = 'push' }
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-pat',
+                    usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_TOKEN')]) {
+                    script {
+                        env.IMAGE_DIGEST = sh(returnStdout: true, script: '''#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+DOCKER_CONFIG=$(mktemp -d)
+export DOCKER_CONFIG
+trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+printf '%s' "$DOCKER_TOKEN" | docker login docker.io --username "$DOCKER_USER" --password-stdin >&2
+docker push "$IMAGE" | tee "$DOCKER_CONFIG/push.log" >&2
+digest=$(awk -v tag="${IMAGE##*:}" '$1 == tag ":" && $2 == "digest:" && $4 == "size:" {print $3}' "$DOCKER_CONFIG/push.log")
+[[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+printf 'quipu1/won-payday@%s\\n' "$digest"
+''').trim()
+                    }
+                }
+            }
+        }
+        stage('PRD approval and deploy') {
+            when { expression { params.DEPLOY_PRD || (!params.SOURCE_SHA?.trim() && env.WLP_PRD_PROTECTED_MAIN == 'true') } }
+            steps {
+                script { env.WLP_NOTIFY_PHASE = 'prd-approval' }
+                script {
+                    if (!env.WLP_PRD_APPROVERS?.trim()) {
+                        error('Set the PRD approver list')
+                    }
+                    input message: "Deploy ${env.IMAGE_DIGEST} to PRD?", submitter: env.WLP_PRD_APPROVERS
+                }
+                script { env.WLP_NOTIFY_PHASE = 'deploy-prd' }
+                withCredentials([[$class: 'AmazonWebServicesCredentialsBinding', credentialsId: 'wlp-prd-aws']]) {
+                    sh 'WLP_STACK_NAME=${WLP_STACK_NAME:-wlp-prd-ha} bash /srv/project/infra/wlp-prd-ha/prd/rollout.sh "$WLP_RELEASE_ROLE" "$IMAGE_DIGEST"'
+                }
+            }
+        }
+    }
+    post {
+        always {
+            script {
+                if (env.WLP_SLACK_ENABLED == 'true') {
+                    try {
+                        withEnv(["WLP_NOTIFY_RESULT=${currentBuild.currentResult}"]) {
+                            withCredentials([string(credentialsId: 'wlp-prd-slack-webhook', variable: 'WLP_SLACK_WEBHOOK')]) {
+                                int rc = sh(returnStatus: true, script: 'bash /srv/project/infra/wlp-prd-ha/jenkins/slack-notify.sh "$WLP_NOTIFY_RESULT"')
+                                if (rc != 0) { echo 'Slack notification failed. Deployment result is unchanged.' }
+                            }
+                        }
+                    } catch (Exception ignored) {
+                        echo 'Slack notification unavailable. Deployment result is unchanged.'
+                    }
+                }
+            }
+        }
+    }
+}
