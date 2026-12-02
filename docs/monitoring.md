@@ -42,7 +42,7 @@ curl -fsS http://127.0.0.1:18080/actuator/prometheus |
 
 1. **우선** 교육장 네트워크에서 접속 가능한 별도 PC·VM·승인된 별도 노드를 사용합니다. 시간 동기화, k6 버전, 테스트 위치, 네트워크 경로를 기록합니다.
 2. **대안** 동일 LXC에서 DEV를 테스트해야 할 경우 Smoke만 먼저 수행합니다. 발신기와 대상 서버의 CPU·메모리·네트워크를 함께 기록합니다. 제한된 CPU·메모리로 발신기를 격리할 수 있다면 한도를 문서화하고, Jenkins 빌드나 백업과 겹치지 않게 스케줄합니다. 같은 서버의 Load/Stress 결과는 독립적인 서버 성능 근거로 사용하지 않습니다.
-3. 기존 키트의 `BASE_URL`로 공개 서비스 경로만 점검합니다. `smoke` → 기준선 `load` → 승인된 장애 중 `failover` 순서입니다. Stress는 별도 승인된 창에서만 실행합니다. HTTP 초기 PRD에는 Placeholder를 사용하고, 실제 서비스는 HTTPS와 승인된 읽기 경로가 준비된 뒤 테스트합니다.
+3. PRD는 `BASE_URL=https://wonpayday.site`를 사용해 공개 서비스 경로만 점검합니다. `smoke` → 기준선 `load` → 승인된 장애 중 `failover` 순서입니다. Stress는 별도 승인된 창에서만 실행합니다. 현재 WEB은 Placeholder이며, 실제 서비스는 배포와 승인된 읽기 경로가 준비된 뒤 테스트합니다.
 4. 운영자가 승인한 장애 명령과 k6를 다른 터미널에서 실행합니다. 결과 파일에는 UTC, 발신 위치, 프로필, SHA/Digest와 클라이언트의 드롭된 iteration을 함께 기록합니다.
 
 [기존 k6·HA 검증 가이드](validation-guide.md) · [결과 기록 양식](results-template.md)

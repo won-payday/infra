@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart TB
-  U["사용자"] --> ALB["Public ALB<br/>초기 HTTP 80, 전환 후 HTTPS 443"]
+  U["사용자"] --> ALB["Public ALB<br/>HTTPS 443 · HTTP 80 → 301"]
   ALB --> WA["2a · Private WEB A"]
   ALB --> WB["2c · Private WEB B"]
   WA --> A["2a · Private WAS A"]
@@ -28,7 +28,7 @@ flowchart TB
 
 | 연결 | 템플릿에서 확인한 제어 |
 |---|---|
-| 인터넷 → ALB | HTTP 80. 인증서를 적용한 뒤 443을 열고 80은 HTTPS로 리다이렉트 |
+| 인터넷 → ALB | HTTPS 443에서 TLS 종료. HTTP 80 요청은 `https://wonpayday.site`로 301 리다이렉트 |
 | ALB → WEB | WEB 보안 그룹이 ALB 보안 그룹의 TCP 80을 허용 |
 | WEB → WAS | WAS 보안 그룹이 WEB 보안 그룹의 TCP 8080을 허용 |
 | WAS → DB | DB 양쪽에서 WAS 보안 그룹의 TCP 5432를 허용. Standby 승격 후에도 같은 경로 사용 |

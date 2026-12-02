@@ -40,7 +40,7 @@ flowchart LR
 | 영역 | DEV | PRD |
 |---|---|---|
 | 실행 기반 | 교육센터 Ubuntu LXC, Docker Compose, 공용 작업 경로 | 서울 2a/2c, CloudFormation, WEB·WAS·DB 사설 서브넷 |
-| 사용자 요청 | Nginx Gateway를 통해 WEB/API/Swagger | Public ALB → WEB Nginx → 사설 WAS. 초기 HTTP, 같은 스택에서 HTTPS 전환 가능 |
+| 사용자 요청 | Nginx Gateway를 통해 WEB/API/Swagger | `https://wonpayday.site` → Public ALB(TLS 종료) → WEB Nginx → 사설 WAS. 내부 HTTP |
 | 이중화 | 단일 노드, 통합 개발·검증 | WEB·WAS 각각 두 AZ에 한 대. ALB가 WEB을, WEB Nginx가 WAS를 분산 |
 | DB·복구 | PostgreSQL, 팀 DB 접속은 승인된 SSH 터널 | PostgreSQL Primary/Standby, WEB B Monitor, EBS, S3 백업. JDBC Multi-host가 쓰기 노드에 연결 |
 | 운영 접근 | 교육센터 승인 계정과 보안 경로 | Private EC2에 SSM. 앱 DB 접근은 WAS 보안 그룹으로 제한하며 복제·관리 권한은 별도로 적용 |

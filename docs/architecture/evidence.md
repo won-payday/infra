@@ -1,12 +1,13 @@
 # 설계와 실제 구성 대조 · 발표 근거
 
-기준은 12월 1일 02:12 KST에 공유된 AWS 스냅샷과 운영자 기록입니다. 최신 리소스를 다시 조회하거나 실제 서버를 재구축한 결과는 아닙니다.
+12월 1일 02:12 KST AWS 스냅샷과 운영자 기록, 12월 2일 STEP 113 결과를 기준으로 합니다.
 
 | 증거 | 확인한 것 | 증거가 필요한 항목 |
 |---|---|---|
 | CloudFormation 리소스 JSON과 HTTP HA 템플릿 | 리소스 83개가 이름·유형까지 일치했고 모두 `CREATE_COMPLETE`. EC2 6대, 단일 NAT, HTTP 리스너, DB 전용 EBS와 S3 백업 리소스 | 생성된 인스턴스 내부 프로세스, ALB 타깃 상태, 앱 Health |
 | 서브넷·라우팅 JSON | 서울 2a/2c의 Public·WEB·WAS·DB 8개. Public 기본 경로는 IGW, Private은 단일 NAT, S3 Endpoint 경로는 active | 보안 그룹의 실제 현재 상태, 외부 API 사용성, NAT/AZ 장애 효과 |
-| 운영자 02:12 결과 | 개별 HTTP 200, Placeholder, ALB 정상, pgvector·streaming, WEB/WAS 단일 EC2 장애·복구, DB B 자동 승격·A 재합류, 별도 DB 복원 및 전체 재시작. 최종 bootstrap 종료 0 | 실제 서비스·HikariCP/JDBC 재연결, 운영 RTO/RPO·업무 정합성, HTTPS·부하 성능 |
+| 12월 1일 운영자 결과 | 개별 HTTP 200, Placeholder, ALB 정상, pgvector·streaming, WEB/WAS 단일 EC2 장애·복구, DB B 자동 승격·A 재합류, 별도 DB 복원 및 전체 재시작. 최종 bootstrap 종료 0 | 실제 서비스·HikariCP/JDBC 재연결, 운영 RTO/RPO·업무 정합성 |
+| 12월 2일 STEP 113 | 루트·www DNS와 인증서, HTTPS 200·HTTP 301, WEB 타깃 2개 정상. 기존 스택 리소스 교체 없음 | 실제 앱 배포·API 통신, 업무 데이터 복원, k6 부하. [실제 검증 결과](../validation-results.md#step-113-prd-https-전환) |
 | DEV 운영 기록 | 교육센터 단일 LXC에서 DB·Compose·Gateway·Swagger·Jenkins·모니터링 구축. 기존 WAS Digest 배포와 실패 롤백 확인 | 최신 운영 Compose의 세부 설정, 교육장 외부 접근 범위, 최신 WEB/WAS 배포 |
 
 합의해 변경한 사항은 HTTP 선구축 및 동일 스택 HTTPS 전환, 단일 NAT, Docker로 DB 실행, 수동 승격 번들 보존 및 자동 승격 추가, 교육장 DEV 포트와 LXC 제약 반영입니다. 이들을 제외하면 제공된 파일과 기록에서 주요 네트워크 구조 차이를 확인하지 못했습니다.

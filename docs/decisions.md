@@ -11,7 +11,7 @@
 | NAT 단일 구성. 외부 API·SSM과 $150 제한 | 단일 NAT의 비용과 장애 영역을 비교. 다중 NAT 운영 비용 실측 없음 | NAT 1개를 우선 구축하기로 합의. 외부 HTTPS 통신에 사용 | NAT 및 스택 생성 보고. NAT AZ 장애 시 외부 API·공개 SSM·Registry 영향. 사용량과 비용을 관측 |
 | Bastion 대신 SSM. 사설 EC2 접근 | Bastion과 SSM을 후보로 검토. Bastion 운영비 정량 근거는 확인 필요 | 별도 SSH 진입 서버 없이 기존 SSM 접근과 앱 배포 문서 사용 | 6대 Online 확인. 운영자와 Jenkins IAM 구분은 실제 배포 전 확인 |
 | ALB와 Nginx, WEB/WAS 분산 | ALB Path Routing과 WEB Nginx 분산을 검토. 실제 비용/지연 비교는 미측정 | ALB는 WEB 타깃 Health, 사설 Nginx upstream은 WAS 두 대를 분산하며 passive failure를 감지 | HTTP 경로 확인. WEB 초기 504 후 회복. WAS API 10/10, 2초 이상 지연 4건. 실제 서비스 지연과 지연 원인은 미확인 |
-| CloudFormation과 HTTP 선구축. 도메인 회의 일정과 재현성 | 수동 리소스 생성 대신 IaC. 초기 HTTPS는 도메인·ACM에 의존 | CloudFormation 변경 세트로 검토·적용. 초기 ALB DNS HTTP, 이후 같은 스택에서 443·리다이렉트 추가 | Windows CLI 스택 생성 확인. HTTPS 전환과 리소스 미교체는 실제 변경 세트로 확인 예정 |
+| CloudFormation과 HTTP 선구축. 도메인 회의 일정과 재현성 | 수동 리소스 생성 대신 IaC. 초기 HTTPS는 도메인·ACM에 의존 | CloudFormation 변경 세트로 검토·적용. 초기 ALB DNS HTTP, 이후 같은 스택에서 443·리다이렉트 추가 | STEP 113에서 기존 리소스 교체 없이 HTTPS 전환. 내부 HTTP 유지. [실제 검증 결과](validation-results.md#step-113-prd-https-전환) |
 | $150 비용 제약 | 필요 시간 운영. 24시간 운영 비용과 EC2 중지 후 남는 비용을 구분 | 추가 EC2 없이 WEB B에 Monitor 배치, NAT 1개, 기본 CloudWatch로 시작 | 실제 결제액과 Budget은 권한 회신 대기. ALB·NAT·EBS 및 보존 리소스 비용이 남음 |
 
 ## DB와 복구

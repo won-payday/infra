@@ -21,14 +21,26 @@ bash prd/verify.sh bootstrap
 
 ## 동일 스택 HTTPS 전환
 
-`wonpayday.site`는 2026년 12월 2일 구매를 완료했습니다. ACM 발급과 ALB HTTPS 설정은 다음 작업이며, 최종 운영 코드와 실제 검증 결과는 적용 이후 기록합니다.
+2026년 12월 2일 STEP 113에서 가비아 도메인을 Route 53에 위임하고 서울 ACM 인증서를 기존 ALB에 연결했습니다. 기본 접속 주소는 [wonpayday.site](https://wonpayday.site), 추가 주소는 [www.wonpayday.site](https://www.wonpayday.site)입니다. ALB에서 TLS를 종료하고 ALB → WEB → WAS는 내부 HTTP를 사용합니다.
 
-1. 서울 ACM에서 구매한 도메인의 인증서를 `ISSUED` 상태로 준비합니다. 공개 Route 53 Zone은 선택 입력이며 외부 DNS를 사용할 때에는 ALB에 연결할 레코드를 별도로 준비합니다.
-2. 같은 스택과 프로필에서 환경 변수를 설정하고 HTTPS 변경 세트를 생성합니다. 443 인바운드/리스너 추가, HTTP 리다이렉트 변경, 필요 시 DNS 추가만 검토합니다. EC2·DB·EBS·ALB·Target Group 변경과 `True`·`Conditional` 교체가 있으면 중단합니다. AMI 조회 값 변경은 별개로 검토합니다.
+### DNS 관리
+
+| 레코드 | 관리 주체 |
+|---|---|
+| 도메인 네임서버 위임 | 가비아에서 운영자가 Route 53 Public Hosted Zone의 네임서버로 지정 |
+| Zone의 NS·SOA | Route 53 Public Hosted Zone 기본 레코드 |
+| 루트·`www` ACM 검증 CNAME | ACM이 이름·값을 제공하고 운영자가 Route 53에서 관리. ACM 자동 갱신을 위해 유지 |
+| `wonpayday.site` A Alias | 기존 CloudFormation 스택의 `Dns` 리소스에서 관리 |
+| `www.wonpayday.site` A Alias | 운영자가 AWS CLI로 직접 생성한 Route 53 레코드. 스택 외부에서 관리 |
+
+### 적용 절차
+
+1. 두 도메인의 ACM 검증 CNAME을 Public Hosted Zone에 등록하고, 가비아에서 네임서버를 변경합니다. 공개 DNS 위임과 CNAME 조회, 서울 ACM 인증서 `ISSUED` 상태를 확인합니다.
+2. HTTPS Change Set에서 `AlbHttps`·`Https`·`Dns` 추가와 `Http` 수정(`Replacement=False`)만 확인합니다. EC2·EBS·ALB·Target Group 변경이나 `True`·`Conditional` 교체가 보이면 중단합니다.
 
 ```bash
-export WLP_DOMAIN='<도메인>' WLP_CERTIFICATE_ARN='<서울 ACM ARN>'
-export WLP_HOSTED_ZONE_ID='' # Route 53 자동 등록이면 공개 Zone ID
+export WLP_DOMAIN='wonpayday.site' WLP_CERTIFICATE_ARN='<서울 ACM ARN>'
+export WLP_HOSTED_ZONE_ID='<Route 53 Public Hosted Zone ID>'
 change_set=$(bash prd/deploy.sh https-plan)
 aws --region ap-northeast-2 cloudformation describe-change-set --change-set-name "$change_set" \
   --query 'Changes[].ResourceChange.[LogicalResourceId,Action,Replacement]' --output table
@@ -37,7 +49,7 @@ bash prd/deploy.sh https-apply "$change_set"
 bash prd/verify.sh bootstrap
 ```
 
-실제 WEB·WAS Digest 배포 후에는 `verify.sh ready`로 확인합니다. PRD 관리용 Swagger·Actuator는 공개하지 않습니다.
+STEP 113은 기존 `https-plan`과 `https-apply`로 적용했고, 스택은 리소스 교체 없이 `UPDATE_COMPLETE`가 됐습니다. 외부 점검은 두 HTTPS 주소에서 수행합니다. 실제 WEB·WAS Digest 배포 후에는 `WLP_PRD_API_PROBE_PATH`에 승인된 읽기 경로를 지정해 `verify.sh ready`로 확인합니다. PRD 관리용 Swagger·Actuator는 공개하지 않습니다. [STEP 113 검증 결과](validation-results.md#step-113-prd-https-전환)
 
 ## 전체 종료와 재시작
 

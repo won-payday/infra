@@ -1,6 +1,21 @@
 # AWS PRD 실제 검증 결과
 
-**기준** · 2026-12-01 02:12 KST. 운영자가 Windows Git Bash와 AWS CLI에서 교육센터 IAM 사용자 프로필로 실행한 기록입니다. 스택은 초기 HTTP, WEB/WAS는 Placeholder, Spring AI는 비활성 상태였습니다. 명령 블록은 실제 수행 흐름을 재구성한 발췌이며, 계정·인스턴스 ID·ARN·백업 키는 변수로 가렸습니다. 향후 실행 절차는 [검증 가이드](validation-guide.md)를 사용합니다.
+## STEP 113 PRD HTTPS 전환
+
+**2026-12-02 운영자 검증** · 서울 리전 기존 스택에서 ALB TLS를 활성화했습니다. 내부 ALB → WEB → WAS는 HTTP입니다. 이 시점의 WEB 응답은 `WLP WEB placeholder`입니다.
+
+| 항목 | 결과 |
+|---|---|
+| DNS·ACM | Google·Cloudflare에서 Route 53 네임서버와 두 ACM 검증 CNAME 조회 정상. ACM `ISSUED`, `www` A 레코드 공개 조회 정상, Route 53 변경 `INSYNC` |
+| CloudFormation | 기존 `https-plan`·`https-apply` 사용. `AlbHttps`·`Https`·`Dns` 추가, `Http` 수정(`Replacement=False`). EC2·EBS·ALB·Target Group 교체 없이 `UPDATE_COMPLETE` |
+| 루트·`www` HTTPS | 두 호스트의 `/`와 `/healthz` 모두 HTTP 200. WEB A/B 타깃 모두 `healthy` |
+| 루트·`www` HTTP | 두 호스트 모두 `301` → `https://wonpayday.site:443/` |
+
+실제 애플리케이션 PRD 배포, WEB/WAS API 통신, 업무 데이터 복원과 k6 부하는 미검증입니다. [DNS 관리와 적용 절차](aws.md#dns-관리) · [외부 점검 및 k6 절차](validation-guide.md)
+
+## 2026-12-01 초기 HTTP 검증
+
+**기준** · 2026-12-01 02:12 KST. 운영자가 Windows Git Bash와 AWS CLI에서 교육센터 IAM 사용자 프로필로 실행한 기록입니다. 스택은 초기 HTTP, WEB/WAS는 Placeholder, Spring AI는 비활성 상태였습니다. 명령 블록은 실제 수행 흐름을 재구성한 발췌이며, 계정·인스턴스 ID·ARN·백업 키는 변수로 가렸습니다.
 
 | 시나리오 | 실제 결과 |
 |---|---|

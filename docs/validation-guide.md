@@ -1,12 +1,16 @@
 # WLP 성능·HA 검증 실행 가이드
 
-이 디렉터리는 최신 HTTP HA 번들과 별도로 사용합니다. 초기 PRD는 Placeholder로 검증하고, 실제 서비스는 배포 승인 및 팀 승인 DDL·Hibernate validate 통과 뒤 검증합니다. 금융 데이터, 유료 AI, 외부 결제·금융 API를 호출하는 경로는 시험 대상에서 제외합니다.
+검증 가이드와 k6 스크립트는 HA 운영 번들과 별도로 사용합니다. PRD의 현재 WEB 응답은 Placeholder입니다. 실제 서비스는 배포 승인 및 팀 승인 DDL·Hibernate validate 통과 뒤 검증합니다. 금융 데이터, 유료 AI, 외부 결제·금융 API를 호출하는 경로는 시험 대상에서 제외합니다.
 
-이 문서는 다음 검증에 사용할 절차입니다. WAS를 컨테이너 대신 EC2에서 중지한 기존 시험을 포함하여, 12월 1일 실제 명령·측정·복구 결과는 [실제 검증 결과](validation-results.md)에 기록했습니다.
+12월 1일 초기 장애 시험과 12월 2일 STEP 113 HTTPS 확인은 [실제 검증 결과](validation-results.md)에 기록했습니다.
+
+## PRD 외부 접속 점검
+
+기본 주소는 `https://wonpayday.site`입니다. `https://www.wonpayday.site`도 별도로 접속해 `/`와 `/healthz`의 200 응답을 확인합니다. HTTP 접속은 두 호스트에서 각각 301과 `https://wonpayday.site:443/` 이동을 확인할 때 사용합니다. ALB에서 WEB A/B 타깃의 Health를 확인하고, 실제 앱 배포 후에는 승인된 읽기 API를 별도로 검증합니다.
 
 ## 1. k6 실행
 
-교육장 DEV는 Gateway 주소, PRD는 스택의 `ServiceUrl`을 사용합니다. 부하 발생기는 가능하면 WEB/WAS/DB를 호스팅하는 머신과 분리합니다. Windows에서는 k6 실행 파일을 설치한 후 Git Bash에서 실행할 수 있습니다. [k6 설치](https://grafana.com/docs/k6/latest/set-up/install-k6/)
+교육장 DEV는 Gateway 주소를 사용합니다. PRD의 `BASE_URL`은 스택의 HTTPS `ServiceUrl`인 `https://wonpayday.site`입니다. k6가 리다이렉트를 따라가지 않으므로 PRD 테스트에는 HTTPS 주소를 직접 지정합니다. 부하 발생기는 가능하면 WEB/WAS/DB를 호스팅하는 머신과 분리합니다. Windows에서는 k6 실행 파일을 설치한 후 Git Bash에서 실행할 수 있습니다. [k6 설치](https://grafana.com/docs/k6/latest/set-up/install-k6/)
 
 | PROFILE | 요청률 | 용도 |
 |---|---|---|
@@ -20,7 +24,8 @@
 ```bash
 # 저장소 루트에서 실행합니다.
 mkdir -p evidence
-export BASE_URL='<DEV Gateway 또는 PRD ServiceUrl>'
+# PRD 검증은 승인된 작업 창에서 실행합니다. DEV는 Gateway 주소로 바꿉니다.
+export BASE_URL='https://wonpayday.site'
 PROFILE=smoke TARGET=placeholder k6 run --summary-export evidence/smoke-placeholder.json tests/k6/wlp.js
 PROFILE=load TARGET=placeholder k6 run --summary-export evidence/load-placeholder.json tests/k6/wlp.js
 # 별도 승인 뒤 아래 한 줄만 실행합니다.
