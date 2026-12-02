@@ -15,6 +15,18 @@ Codex Cloud의 WLP-infra에서 `/workspace/infra`를 작업 디렉터리로 사�
 
 큰 구성은 온프레미스 DEV와 AWS 서울 리전 PRD로 나뉩니다. 현황, 최신 결정과 별도 정비 중인 기존 문구는 [인프라 기준](docs/infrastructure.md)에서 확인하세요. 운영 배포용 인증 정보의 실제 값은 승인된 환경에서 관리하고 저장소에는 참조 이름만 기록합니다.
 
+## 시스템 아키텍처
+
+온프레미스 DEV와 AWS 서울 리전 PRD의 네트워크, WEB·WAS·DB 구성 및 배포·운영 지원 환경을 나타낸 초기 설계도입니다.
+
+![시스템 아키텍처 초기 설계도](docs/architecture/system_architecture.svg)
+
+> 제공된 SVG를 원본 그대로 보존했습니다. 그림의 기존 명칭(WON Life Planning), HTTPS/ACM, NAT 유형 미확정, 외부 Embedding·금융 API 표기는 초기 설계 기준이며 현재 구현 완료를 의미하지 않습니다.
+>
+> 최신 운영 문서 검토안 [PR #18](https://github.com/won-payday/infra/pull/18)에는 단일 NAT Gateway, pg_auto_failover 기반 DB 역할 전환, S3 백업·복원 및 Placeholder 장애 검증을 기록하고 있습니다. 실제 서비스 배포와 HTTPS 전환은 별도 검증 대상입니다. 운영 코드 반영은 [PR #22](https://github.com/won-payday/infra/pull/22)를 참고하세요.
+
+[시스템 아키텍처 SVG 원본](docs/architecture/system_architecture.svg) · [인프라 기준](docs/infrastructure.md) · [소프트웨어 아키텍처](https://github.com/won-payday/backend/blob/develop/docs/architecture/payday_architecture_vector.svg)
+
 ## DB
 
 - Primary 1대, Replica 1대 (Streaming Replication). 애플리케이션은 Primary에 씁니다.
