@@ -5,9 +5,9 @@
 ## 작업과 GitHub
 
 1. **시작** · 최신 원격 기준과 로컬 변경을 확인합니다. Issue 작성자를 연결된 GitHub 계정과 대조하고 범위가 맞는 사용자 작성 Issue를 재사용합니다. 팀원 Issue는 의존성과 중복을 확인하는 데 사용하고, 담당 범위가 충돌하면 착수 전에 협의합니다. 여러 과거 작업은 관련 Issue에 소급임을 밝혀 묶을 수 있습니다. 완료 근거와 미검증 사항을 남기고 이력만을 위한 빈 커밋이나 Branch·PR을 만들지 않습니다.
-2. **준비** · 신규 Issue는 [조직 양식](https://github.com/won-life-planning/.github/tree/main/.github/ISSUE_TEMPLATE)의 제목과 필수 본문을 따릅니다. 실제 WBS, 라벨, 담당자, 마일스톤과 Project 연결을 조회해 확인합니다. API가 양식의 Project를 자동 적용한다고 가정하지 않습니다. 최신 `develop`에서 작업 Branch를 만들 때 생성과 Issue Development 연결을 동시에 처리할 수 있는 경로를 우선 검토합니다. UI의 Development 또는 `gh issue develop --list`로 확인합니다. Branch 이름이나 본문 링크만으로 연결을 판정하지 않습니다.
+2. **준비** · 신규 Issue는 [조직 양식](https://github.com/won-payday/.github/tree/main/.github/ISSUE_TEMPLATE)의 제목과 필수 본문을 따릅니다. 실제 WBS, 라벨, 담당자, 마일스톤과 Project 연결을 조회해 확인합니다. API가 양식의 Project를 자동 적용한다고 가정하지 않습니다. 최신 `develop`에서 작업 Branch를 만들 때 생성과 Issue Development 연결을 동시에 처리할 수 있는 경로를 우선 검토합니다. UI의 Development 또는 `gh issue develop --list`로 확인합니다. Branch 이름이나 본문 링크만으로 연결을 판정하지 않습니다.
 3. **구현·검증** · 완료 조건, 변경 영향, 데이터 보존·복구, DEV·PRD 재사용 부분을 확인합니다. 변경에 맞춰 `bash -n`, ShellCheck, Compose 설정 검사, cfn-lint, Nginx 검사, 빌드·테스트, Health Check, promtool 등을 선택합니다. 구현, 문법, Cloud 실행, 실제 DEV, 실제 PRD를 각각 기록합니다. 임시 서비스의 경로·연결 검증과 실제 앱의 결과도 각각 기록합니다.
-4. **GitHub 반영** · 결과를 보고하고 승인 범위에 따라 Commit·Push·PR을 수행합니다. [조직 PR 템플릿](https://github.com/won-life-planning/.github/blob/main/pull_request_template.md)의 관련 Issue, 변경 사항, 테스트, AI 사용 범위, 체크리스트를 적용합니다. 팀 리뷰와 CI 확인 후 Merge 규칙을 적용합니다. Release·hotfix에는 [PR 검사](../.github/workflows/pr-check.yml)와 팀 규칙을 대조합니다. 설정과 규칙이 다르면 근거와 선택지를 보고하고 팀과 협의합니다.
+4. **GitHub 반영** · 결과를 보고하고 승인 범위에 따라 Commit·Push·PR을 수행합니다. [조직 PR 템플릿](https://github.com/won-payday/.github/blob/main/pull_request_template.md)의 관련 Issue, 변경 사항, 테스트, AI 사용 범위, 체크리스트를 적용합니다. 팀 리뷰와 CI 확인 후 Merge 규칙을 적용합니다. Release·hotfix에는 [PR 검사](../.github/workflows/pr-check.yml)와 팀 규칙을 대조합니다. 설정과 규칙이 다르면 근거와 선택지를 보고하고 팀과 협의합니다.
 5. **적용·다음 작업** · 사용자가 실제 환경에서 적용·검증합니다. 인증 정보를 제거한 로그를 기반으로 원인을 분석하고, 증상·원인·수정·재검증을 관련 Issue에 기록합니다. 실제 적용에서 확인한 재현 가능한 변경을 스크립트에 반영합니다. 남은 검증, 의존성, 미반영 결정을 확인한 뒤 다음 Issue로 이동합니다.
 
 ### 작업 단위와 작성 기준
@@ -26,3 +26,9 @@
 ## Cloud 준비
 
 셸 시작 위치와 활성 Branch를 먼저 확인합니다. WLP-infra의 설치 산출물은 `/workspace/.wlp-cloud`의 `start-skill.md`, `env.sh`, `install.sh`, `postgres.sh`를 확인합니다. Gradle이나 JDK가 필요한 작업에서는 설치된 도구와 캐시를 확인한 뒤 안내에 따라 환경을 적용합니다. 설치와 서비스 실행은 승인된 검증에 필요한 경우에 수행합니다. 새로운 태스크에서는 이전의 프로세스·컨테이너·캐시 상태를 다시 확인합니다.
+
+## 기술 문서와 경험 기록
+
+- README의 문서 지도에서 설계, 실행, 검증, 현황을 찾을 수 있게 유지합니다. 실행 안내에는 대상 독자, 명령 실행 위치, 전제와 성공 기준을 적습니다.
+- 설계 판단은 [기술 의사결정](decisions.md), 재현 가능한 장애는 [트러블슈팅](troubleshooting.md), 실제 수행 근거는 [수행 경험](experience.md)에 남깁니다. 운영 상태는 [현황](status.md)에서만 갱신하고 실제 검증과 계획을 구분합니다.
+- 기록에 비밀값과 불필요한 내부 접속 정보는 제외합니다. 개인 경험은 직접 수행, 팀 작업, AI 활용 범위를 구분하고 미측정 성과는 쓰지 않습니다.

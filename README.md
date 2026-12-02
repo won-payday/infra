@@ -8,6 +8,12 @@
 | Issue·Branch·PR, 검증 기록 및 작업 재개 | [작업 절차](docs/workflow.md) |
 | DEV·PRD 설계, 결정 및 구축 현황 | [인프라 기준](docs/infrastructure.md) |
 | 팀 공통 Issue·PR 양식과 팀 컨벤션 링크 | [조직 공통 양식](https://github.com/won-payday/.github) · [팀 컨벤션](https://github.com/won-payday/.github/blob/main/CONTRIBUTING.md) |
+| 설계 선택과 IaC 구현 | [AWS 네트워크](docs/architecture/aws-network.md) · [온프레미스](docs/architecture/on-prem-dev.md) · [CloudFormation](docs/architecture/cloudformation.md) · [DB HA·CAP](docs/architecture/database-ha.md) · [구성 대조](docs/architecture/evidence.md) |
+| 환경 운영자 | [AWS 구축·HTTPS 전환](docs/aws.md) · [교육센터 실행 절차](docs/education-center.md) |
+| DB·관측 담당 | [스키마 변경](docs/db-schema-change.md) · [모니터링과 통합 테스트 배치](docs/monitoring.md) |
+| 테스트 담당 | [HA 및 k6 실행](docs/validation-guide.md) · [k6 코드](tests/k6/wlp.js) · [실제 AWS 검증 결과](docs/validation-results.md) · [빈 결과 양식](docs/results-template.md) |
+| 작업 현황과 판단 근거 | [현재 상태](docs/status.md) · [기술 결정](docs/decisions.md) · [트러블슈팅](docs/troubleshooting.md) |
+| 회고 및 발표 준비 | [인프라 수행 경험](docs/experience.md) |
 
 ## 시작하기
 
