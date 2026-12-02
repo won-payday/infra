@@ -5,7 +5,7 @@
 ## 초기 HTTP 구축
 
 1. 운영 PC의 Git Bash 또는 Linux에서 AWS CLI, Python, GNU tar, curl을 확인하고 승인된 프로필로 로그인합니다. 교육센터 IAM 사용자 프로필은 기존 CLI 인증을 사용합니다. Windows의 경로·인코딩은 [호환성 기록](troubleshooting.md)을 참조합니다.
-2. 서울 리전 권한과 할당량, 전용 Artifact 버킷, Docker Hub 읽기 Credential을 확인합니다. 도메인 결정 전에는 초기 HTTP로 구성합니다. `AI_CHAT_PROVIDER=none`으로 두고 로그인·실제 데이터를 HTTP로 전송하지 않습니다.
+2. 서울 리전 권한과 할당량, 전용 Artifact 버킷, Docker Hub 읽기 Credential을 확인합니다. 초기 검증은 HTTP로 구성합니다. `AI_CHAT_PROVIDER=none`으로 두고 로그인·실제 데이터를 HTTP로 전송하지 않습니다.
 3. 새 스택에 한해 `bash prd/deploy.sh prepare`, `registry <사용자명>`, `plan` 순으로 실행합니다. `plan`은 아티팩트를 올리고 CloudFormation Change Set을 만듭니다. EC2 6대, 2개 AZ, NAT 1개, IAM·EBS·ALB 범위를 검토한 후 같은 ARN을 실행합니다.
 
 ```bash
@@ -21,7 +21,9 @@ bash prd/verify.sh bootstrap
 
 ## 동일 스택 HTTPS 전환
 
-1. 팀 도메인 확정 후 서울 ACM에서 인증서를 `ISSUED` 상태로 준비합니다. 공개 Route 53 Zone은 선택 입력이며 외부 DNS를 사용할 때에는 ALB에 연결할 레코드를 별도로 준비합니다.
+`wonpayday.site`는 2026년 12월 2일 구매를 완료했습니다. ACM 발급과 ALB HTTPS 설정은 다음 작업이며, 최종 운영 코드와 실제 검증 결과는 적용 이후 기록합니다.
+
+1. 서울 ACM에서 구매한 도메인의 인증서를 `ISSUED` 상태로 준비합니다. 공개 Route 53 Zone은 선택 입력이며 외부 DNS를 사용할 때에는 ALB에 연결할 레코드를 별도로 준비합니다.
 2. 같은 스택과 프로필에서 환경 변수를 설정하고 HTTPS 변경 세트를 생성합니다. 443 인바운드/리스너 추가, HTTP 리다이렉트 변경, 필요 시 DNS 추가만 검토합니다. EC2·DB·EBS·ALB·Target Group 변경과 `True`·`Conditional` 교체가 있으면 중단합니다. AMI 조회 값 변경은 별개로 검토합니다.
 
 ```bash

@@ -9,6 +9,10 @@
 3. 운영 중인 Compose 파일과 override 순서를 확인합니다. PostgreSQL을 먼저 실행하고 DB Health·pgvector를 확인한 뒤 WEB·WAS·Nginx, Jenkins, Prometheus·Grafana 순으로 올립니다. 기존 가동 서버는 [교육센터 절차](education-center.md)와 운영본을 우선합니다.
 4. Gateway와 Swagger 경로를 확인합니다. FE·BE 배포는 Jenkins가 `develop` 변경을 감지해 수행합니다. 실제 검증 범위는 [현황](status.md)을 참조합니다.
 
+운영자가 제공한 가동 컨테이너의 Compose 라벨 7개에서 공통 LXC 파일 순서를 확인했습니다. `compose.yml` → `compose.lxc.yml` → `compose.lxc-apparmor.yml` → `compose.jenkins-lts.yml` → `compose.jenkins-docker.yml` → `compose.existing.yml`입니다. WEB은 끝에 `compose.web.yml`, WAS는 끝에 `compose.was.yml`을 각각 사용합니다. `compose.app.yml`은 신규 환경에서 앱 이미지를 함께 띄우는 선택 구성입니다.
+
+WAS 앱 override는 `SPRING_JPA_HIBERNATE_DDL_AUTO=validate`와 `AI_CHAT_PROVIDER=none`을 설정합니다. 공유 DEV에서 앱 이미지를 교체하기 전에 승인 DDL, 앱 계정 권한, 기존·신규 WAS의 호환성을 [DB 변경 가이드](db-schema-change.md)에 따라 검증합니다.
+
 ## 팀원이 사용하는 경로
 
 | 목적 | 접근 |

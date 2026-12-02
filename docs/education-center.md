@@ -60,6 +60,6 @@ sudo docker exec wlp-dev-was-1 /bin/sh -ec '
 
 ## 3. Infra GitHub 반영 준비
 
-- DEV 실제 적용본에서 활성 Compose·Gateway·배포·관측 설정을 확인합니다. Jenkins가 실행하는 PRD 사본은 Windows PRD 운영본과 경로별로 비교합니다.
-- 관리자 관리 공통 Pipeline 원문을 기준으로 저장소 Jenkinsfile의 역할을 확인합니다.
+- 실제 가동 컨테이너의 라벨 7개와 운영 번들의 DEV [Compose 파일 순서](dev.md#구축-순서)가 일치했습니다. Windows PRD 번들과 DEV의 PRD 사본에서 공통 파일 19개가 바이트 단위로 일치했습니다.
+- 관리자 관리 STEP 104 Pipeline 원문에서 네 Job의 브랜치·역할, Checkout SHA 대조, PRD README-only Skip, Digest Push·Pull, 배포 스크립트 경로와 인자, PRD Jenkins 락을 확인했습니다. DEV `deploy.sh web|was <전체 Digest>`는 후보 이미지를 로컬에서 찾아 배포 락 아래 교체합니다. PRD `rollout.sh web|was <전체 Digest>`는 AWS SSM 락과 순차 교체를 처리합니다. 운영 코드 PR의 `prd/archive/Jenkinsfile.prd`는 별도 승인 단계가 있던 이전 구성 기록입니다.
 - 비밀값, Jenkins Home, 백업, 볼륨, 배포 상태 및 임시 파일은 반영 대상에서 제외합니다. 관련 이슈는 #8·#12·#17을 우선 검토합니다.

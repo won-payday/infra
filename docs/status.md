@@ -1,11 +1,12 @@
 # WLP 인프라 전체 작업 관리
 
-기준은 **2026-12-02 00:06 KST 운영 기록**입니다. 발표 예정은 **12월 10~11일**입니다.
+실제 운영 결과는 **2026-12-02 00:06 KST 운영 기록** 기준이며, 같은 날 받은 운영 번들과 GitHub에서 확인한 상태를 포함합니다. 발표 예정은 **12월 10~11일**입니다.
 
 | 상태 | 의미 |
 |---|---|
 | 검증 완료 | 해당 범위의 실제 실행 확인 |
 | 검증 대기 | 설정은 완료됐으나 실제 실행 증빙 대기 |
+| 격리 CI 통과 | 격리 환경에서 검증했으며 공유 환경 적용 결과는 별도 확인 |
 | 구성 및 일부 검증 완료 | 구성 완료, 표에 명시한 범위만 실제 확인 |
 | 보류 | 현재 반영 범위에서 제외 |
 | 실제 구축 및 검증 완료 | 사용자가 실제 환경의 적용 또는 개별 검증 완료를 공유함 |
@@ -27,20 +28,21 @@
 | PRD 인프라 | Windows 호환 패치, S3 Artifact·SSM 준비, CloudFormation CREATE_COMPLETE, EC2 6대 Running, SSM 6대 Online | 실제 구축 및 검증 완료 | 사용자 보고 기준. 확인 시각 기록 |
 | PRD 인프라 | 외부 세 경로 HTTP 200, WEB/WAS Placeholder, PostgreSQL·pgvector·streaming | 실제 구축 및 검증 완료 | 실제 앱 검증은 별도 |
 | PRD 인프라 | 양쪽 ALB 타깃 healthy 및 전체 재시작 뒤 `bootstrap` 종료 0 | 실제 구축 및 검증 완료 | DB A Secondary, B Primary. 운영자 로컬 curl 수정은 [트러블슈팅](troubleshooting.md) |
-| PRD 인프라 | 도메인 선정 | 팀 협의 대기 | 실제 서비스 공개 전 필수 |
-| PRD 인프라 | 동일 스택 HTTPS 전환과 DNS·인증서 검증 | 미착수 | 도메인·ACM ISSUED·리소스 교체 없는 변경 세트 필요 |
+| PRD 인프라 | 도메인 `wonpayday.site` 구매 | 완료 | 2026-12-02 구매 완료 |
+| PRD 인프라 | 동일 스택 HTTPS 전환과 DNS·인증서 검증 | 미착수 | ACM ISSUED·리소스 교체 없는 변경 세트 필요. 적용 뒤 운영 코드 반영 |
 | PRD CI/CD | WEB/WAS Agent 실행, GitHub 인증·main Checkout·SHA 대조·README-only Skip | 검증 완료 | 공통 Pipeline 및 락 설정 완료, 실제 배포 없이 종료 |
 | PRD CI/CD | 실제 앱 Build·Push·Deploy, Poll SCM 무인 실행, 락 획득·순차 교체·롤백 | 검증 대기 | 서비스 소스 main 반영 이후 확인 |
-| DB 스키마 | ERD·DDL·초기 데이터·RAG 기준 확정 | 팀 협의 대기 | ERD·DDL은 실제 앱 배포 전 필수. 초기/RAG는 시연 기능 범위에 따름 |
+| DB 스키마 | ERD v2.1·초기 데이터·제약 및 복구 | 격리 CI 통과 | Backend #60·#66·#69 병합. 공유 DEV는 Backend #70에서 승인 SQL·앱 권한·호환성을 검증 |
 | DB 스키마 | 승인 SQL의 DEV 검증 → PRD writer 1회 적용 → Standby 복제와 Hibernate validate | 미착수 | 실제 WAS 배포 전 필수. 백업·복원 검증과 DDL 승인이 선행 |
 | Spring AI | PRD 기본값 `none`, WAS 런타임 Secret 적용 코드 | 코드 작성 완료, 실제 적용 대기 | PRD는 사용자 보고상 none으로 생성. 실제 WAS 기동은 대기 |
 | Spring AI | DEV 기본 비활성 기동 및 더미 파일 권한 검증 | 구축 완료, 검증 대기 | 필수. 최신 BE 수동 배포에 포함 |
-| Spring AI | 실제 OpenAI 사용과 RAG | 팀 협의 대기 | 선택. 키·모델·데이터·비용 승인 필요 |
+| Spring AI | v5 실제 호출과 전환 중 세션 재개 | 검증 대기 | 정상 경로는 같은 외부 LLM 엔드포인트에 공통 1회, 준비 3회 병렬, 회의 9턴 순차. Java가 금융 계산·검산을 담당 |
 | 모니터링 | DEV·PRD Grafana Overview 등록, DEV scrape up=1, PRD EC2 6대 CPU 조회 및 CloudWatch 알람 7개 | 구성 및 일부 검증 완료 | DEV 사용자 API 패널과 PRD 나머지 패널은 검증 대기 |
 | 모니터링 | PRD Agent 기반 상세 메트릭·로그 수집 | 보류 | 비용 범위 내 기본 CloudWatch 지표 유지 |
 | 부하·장애 테스트 | k6/HA 키트, 절차와 기록 양식 | 코드 작성 완료, 실제 적용 대기 | 로컬 모의 Smoke 증빙만 있음 |
 | 부하·장애 테스트 | PRD WEB/WAS 단일 EC2 장애, DB 자동 승격·재합류, S3 복원, 6대 순차 중지·재시작 | 실제 구축 및 검증 완료 | Placeholder 범위. WEB 초기 504와 WAS 지연 관측. [실제 결과](validation-results.md) |
 | 부하·장애 테스트 | 온프레미스 k6 설치·실행, 실제 읽기 API 부하, 운영 RTO/RPO·데이터 정합성·JDBC/HikariCP 검증 | 구축 완료, 검증 대기 | 발신 환경·실제 읽기 API와 검증용 커밋 표본 필요 |
+| 부하·장애 테스트 | AI 분석 중 WAS 교체·DB 승격 | 검증 대기 | API 응답 방식과 실제 지연을 확인한 뒤 ALB·Nginx 타임아웃 및 WAS 사양 검토. 최신 기획에 따른 추가 인프라 없음 |
 | 보안·접근 권한 | SSM Online, SSM SecureString과 레지스트리 읽기 자격 등록 | 실제 구축 및 검증 완료 | 운영자 IAM·Agent 격리, 외부 관리 경로 차단은 별도 확인 |
 | 비용 및 운영 관리 | $150 예산 유지, Billing/Budget 권한 및 실제 비용 확인 | 외부 제약으로 보류 | 필수. 계정 관리자 요청, EC2 중지 후 잔존 요금 확인 |
 | 비용 및 운영 관리 | 최종 백업, AWS 스택·보존 리소스 정리 | 미착수 | 프로젝트 종료 후 필수. 발표·복원·보존 승인 뒤 실행 |
@@ -51,7 +53,7 @@
 ## 진행 순서
 
 1. 다음 정상 FE PR 병합에서 무인 배포를 확인하고 실제 DEV·PRD 운영본을 저장소와 대조합니다.
-2. **운영 준비** 도메인 결정 후 ACM·HTTPS를 적용하고, 현재 DEV·PRD 작업본과 Infra 저장소의 코드를 별도 범위로 동기화합니다.
+2. **운영 준비** 구매한 도메인의 ACM 인증서를 발급하고 HTTPS를 적용합니다. DEV·PRD 운영 코드 동기화의 검토 범위와 검증 결과는 별도로 기록합니다.
 3. DEV에서 승인 DDL을 검증한 후 PRD에 적용합니다. 실제 앱 릴리스는 Poll SCM·Digest·순차 교체·롤백을 검증합니다.
 4. Placeholder와 실제 앱의 검증 증빙을 구분합니다. 실제 서비스 장애 복구, k6 및 Spring AI 연동 상태를 기록합니다.
 5. **발표 종료 후** 데이터 보존 요구와 다음 운영 일정 확인 뒤 리소스를 정리합니다. 스택 삭제 후 retained DB EBS, S3, 스냅샷과 외부 DNS 비용을 별도로 확인합니다.

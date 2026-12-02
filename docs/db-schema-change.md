@@ -1,6 +1,8 @@
 # DEV·PRD DB 스키마 변경 가이드
 
-**대상** · DB·BE 담당자와 승인된 운영자. PRD 번들은 Hibernate `ddl-auto=validate`를 유지합니다. 공유 환경에는 승인된 SQL을 먼저 적용하는 방식을 발표 전 운영안으로 사용합니다. 조직 컨벤션의 `update` 표기와 환경별 런타임 설정은 구분하며, DEV의 최종 속성은 실제 배포 구성에서 확인합니다. 스키마 관리 기준 변경은 팀 협의 사항입니다.
+**대상** · DB·BE 담당자와 승인된 운영자. 전달된 DEV WAS override와 PRD 이미지 교체 스크립트는 Hibernate `ddl-auto=validate`를 설정합니다. 공유 환경에는 승인된 SQL을 먼저 적용합니다. 조직 컨벤션의 `update` 표기는 격리 DB 검증과 환경별 런타임 설정을 대조할 때 참고하며, 실제 가동 WAS 속성은 운영 증빙으로 확인합니다.
+
+[ERD v2.1](https://github.com/won-payday/backend/tree/develop/docs/erd/v2.1), [API 계약](https://github.com/won-payday/backend/tree/develop/docs/api), [AI v5](https://github.com/won-payday/backend/tree/develop/docs/ai/personas-v5)를 기준으로 검토합니다. Backend [PR #69](https://github.com/won-payday/backend/pull/69)의 최초 적재·보완 제약·복구 검증은 격리 환경에서 통과했습니다. 실제 DEV 적용 및 최초 적재는 [Backend #70](https://github.com/won-payday/backend/issues/70)에서 확인합니다. `docs/erd/v2.1/schema.sql`은 참고용이므로 공유 환경에 직접 적용하지 않습니다.
 
 ## 1. DB 담당자 인수인계
 
@@ -14,6 +16,8 @@
 | 배포·복구 명세 | 구·신 WAS와 각 스키마의 호환성, 중단 필요 여부, 백업 확인, 실패 시 롤백 또는 수정 적용 기준 |
 
 DDL, 초기 데이터, RAG 데이터는 별도 승인·실행 단위로 관리합니다. Hibernate validate는 엔티티와 스키마의 호환을 점검합니다. 데이터 적재·권한·쿼리 결과·RAG 품질은 담당자가 별도로 검증합니다.
+
+환경별 앱 역할로 실제 필요한 테이블·시퀀스 권한과 앱의 읽기·쓰기 경로를 격리 DB에서 검증합니다. `develop`·`main` 병합은 Jenkins 자동 배포를 촉발할 수 있으므로 스키마 의존 변경을 병합하기 전에 대상 환경의 DDL·권한과 롤백 이미지 호환성을 확인합니다.
 
 ## 2. DEV 적용과 검증
 
@@ -108,6 +112,12 @@ test "$(aws_wlp ssm get-parameter --name "$lock" --query Parameter.Value --outpu
 - 커밋 전 실패는 psql 종료와 트랜잭션 롤백을 확인하고, 사전 상태 및 실패 원인을 기록합니다.
 - 이미 커밋됐다면 신규 WAS 배포와 필요 시 쓰기를 중단합니다. 팀 승인된 보정 SQL을 우선 검토합니다. 복원이 필요하면 격리 DB에서 먼저 확인한 뒤 데이터 손실 범위와 서비스 전환을 별도 승인합니다. 실제 PRD DB를 덮어쓰거나 새 WAL을 폐기하는 명령을 자동 실행하지 않습니다.
 - 논리 백업은 덤프 이후 변경을 보존하지 않습니다. 신규 쓰기가 있다면 복원 전 누락분 정합성과 RPO를 확인합니다. 복제만으로 변경 오류를 되돌릴 수 없습니다.
+
+### 분석 세션과 모의 실행 확인값
+
+- `analysis_session`은 분석 중 JSONB를 보관하는 일반 PostgreSQL 테이블입니다. `execution_check`는 일회성 모의 실행 확인값을 보관합니다. 만료·삭제·동시 실행 및 중복 실행 방지는 백엔드가 처리하며, 최종 적용안·승인·모의 실행 증빙은 영구 보관합니다.
+- 전달된 DEV·PRD 덤프 명령에는 두 테이블의 행을 빼는 옵션이 없습니다. 테이블이 존재하면 덤프에 행이 포함됩니다. PRD 템플릿에서 `postgres/` 객체 만료는 30일이며 적용된 S3 정책은 운영에서 확인합니다. 두 테이블의 데이터만 덤프에서 제외하는 안과 복원 후 만료·중복 처리 정책은 팀 합의 대기입니다.
+- WAS 교체와 DB 승격을 각각 검증합니다. 교체 전 승인된 합성 세션과 실행 확인값을 만든 뒤, 전환 후 유효 세션의 재개, 만료된 세션·확인값의 거부, 확인값 재사용 차단, 적용안·승인·모의 실행 기록 보존을 확인합니다. 복원 검증도 새 격리 DB에서 같은 계약으로 수행합니다.
 
 ## 5. WAS 배포 순서와 도구 선택
 
