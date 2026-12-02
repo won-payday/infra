@@ -1,0 +1,17 @@
+services:
+  web:
+    image: ${WLP_WEB_IMAGE:?Set WLP_WEB_IMAGE to a versioned image}
+    volumes: !reset []
+  was:
+    image: ${WLP_WAS_IMAGE:?Set WLP_WAS_IMAGE to a versioned image}
+    volumes: !reset []
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/wlp
+      SPRING_DATASOURCE_USERNAME: wlp_app
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+    secrets:
+      - source: wlp_app_password
+        target: spring.datasource.password
+    depends_on:
+      postgres:
+        condition: service_healthy

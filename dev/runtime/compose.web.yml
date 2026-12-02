@@ -1,0 +1,4 @@
+services:
+  web:
+    image: ${WLP_WEB_IMAGE:?Set WLP_WEB_IMAGE}
+    volumes: !reset []

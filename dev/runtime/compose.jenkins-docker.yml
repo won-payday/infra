@@ -1,0 +1,9 @@
+services:
+  jenkins:
+    image: wlp-jenkins:docker-29.10.0
+    group_add:
+      - "990"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /srv/project/infra:/srv/project/infra:ro
+      - /srv/project/.wlp-deploy-state:/srv/project/.wlp-deploy-state:rw
