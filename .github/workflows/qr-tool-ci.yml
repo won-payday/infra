@@ -1,0 +1,16 @@
+name: Local QR tool CI
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - 'scripts/render-judge-qr*'
+      - '.github/workflows/qr-tool-ci.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n scripts/render-judge-qr.sh scripts/render-judge-qr.test.sh
+      - run: bash scripts/render-judge-qr.test.sh
