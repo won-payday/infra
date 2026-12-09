@@ -70,3 +70,25 @@
 - #29는 촬영 전 Draft를 유지합니다. 선행 #22를 먼저 develop에 병합한 뒤 #29를 최신 develop 대상으로 전환하고 diff가 의도한 두 파일만 포함하는지 확인합니다. squash 병합으로 조상이 달라진 경우 기존 팀원 브랜치에 병합하거나 강제 push하지 않고 안전한 새 작업 브랜치/PR 방식으로 조율합니다. 실제 DEV 입력 경로 확인과 리뷰·CI 성공 전 병합/적용하지 않습니다.
 
 [BE #139](https://github.com/won-payday/backend/issues/139) · [#120](https://github.com/won-payday/backend/issues/120) · [#70](https://github.com/won-payday/backend/issues/70) · [#161](https://github.com/won-payday/backend/issues/161). 실제 DEV 값 변경, 활성화, 서버 재생성 및 통합 테스트는 이 PR에서 수행하지 않습니다.
+
+## 12/09 관리자 SSE 적용 (#32)
+
+사용자가 적용에 필요한 승인을 받았다고 전달했습니다. 승인 원문/승인자, 실제 배포 대상과 실부하 결과는 별도 기록합니다. 기존 운영 환경 변경은 호스트 담당자가 수행합니다. 이 작업은 DEV용이며 PRD는 변경하지 않습니다. 기준은 #22의 LXC 단일 WAS 구성 및 #29의 WAS override이며 실제 가동 호스트와 일치하는지는 적용 전 확인합니다. PRD의 두 WAS/ALB는 별도 검증 대상입니다.
+
+### 변경 및 사전 조건
+
+- BE [#221](https://github.com/won-payday/backend/pull/221)의 `/api/v1/internal/admin/events`, APP_ADMIN_SSE_ENABLED/APP_ADMIN_SSE_APPROVED(둘 다 기본 false) 전달. 기존 호스트의 관리자 승인·인증·행사 및 비밀 주입 경로를 유지합니다. 별도 Redis/DB 테이블/포트 없음. PostgreSQL 전용 연결 1개/WAS, 10초 keepalive, 5분/행사 상한, 4 스트림/WAS 후보. DB primary/연결 예산 확인 필요.
+- DEV Gateway의 정확한 events 경로에 HTTP/1.1, Connection 빈 헤더, buffering/cache/gzip OFF, 40초 read timeout, 30초 send timeout, upstream 재시도 OFF만 적용. Host/forwarded headers와 기존 API/WEB/Jenkins 라우팅 유지. 현재 TLS 종료 지점/신뢰 프록시를 실제 확인해야 합니다. `$scheme`을 무조건 https로 바꾸거나 외부 X-Forwarded-Proto를 신뢰하도록 우회하지 않습니다. 승인된 HTTPS 출처 및 관리자 인증이 기존에 정상이어야 합니다. 별도 외부 프록시/터널이 있으면 그 구간의 버퍼링/idle timeout도 확인합니다.
+- FE [#295](https://github.com/won-payday/frontend/pull/295): DEV Jenkins 지속 환경에 `WLP_DEV_ADMIN_CONSOLE_ENABLED`, `WLP_DEV_ADMIN_SSE_ENABLED`를 전달하는 build arg. 기존 관리 콘솔=true와 SSE=false의 polling 경로를 먼저 확인; SSE 승인 환경에서만 둘 다 true. WEB 런타임 환경변수만 변경해도 Vite 정적 파일은 바뀌지 않습니다. 실제 Jenkins Job 입력원이 무엇인지는 인프라 담당자가 확인합니다.
+
+### 승인된 DEV 호스트에서 적용 순서 (실행 전 점검)
+
+1. #22 → #29 → #32 인프라 diff 및 최신 BE/FE 기능 PR 검토·CI·승인 후 작성자 병합. #32는 #29 의존 PR이므로 선행 병합 및 최신 develop 전환 후 diff 재확인. 자동 배포 트리거·현재 이미지/호환 운영 설정 및 외부 HTTPS 라우팅을 확인합니다. 현재 운영 변경/실제 DB/계정 접근 없음.
+2. 격리/승인된 DEV에서 **기존** WAS/WEB 이미지 digest 및 운영 설정을 보존합니다. 호스트/Jenkins가 실제 사용하는 Compose 입력원에 두 BE flag만 우선 false로 등록합니다. 실제 공통 6개 + 마지막 WAS override 조합 및 추가 운영 override를 포함한 `docker compose ... config --quiet` 실행(위 기존 DEV 문서의 실제 파일 목록 사용). 렌더링된 SSE 두 flag만 확인하고 전체 env/config/inspect를 출력하지 않습니다. 호스트의 기존 관리자 flag/secret/AI/DB/약관 값 보존을 확인합니다. Compose 파일에 없는 기존 운영 환경을 덮어쓰지 않습니다.
+3. Gateway 후보 파일을 현재 가동 컨테이너의 동일 mount 경로에 안전하게 준비하고 승인된 담당자가 `docker exec wlp-dev-nginx-1 nginx -t`로 검사합니다. 실패하면 기존 정상 파일 복구 후 중단. 성공 시 `docker exec wlp-dev-nginx-1 nginx -s reload`로 반영하고 기존 웹·/api/health·인증 회귀 확인. 실행 컨테이너 이름이 다르면 확인 후 실제 이름 사용. nginx -t가 실행 중 mount의 후보를 검사하는지 확인하고 전체 구성 덤프 금지.
+4. 두 기능 PR 포함 호환 이미지의 배포는 기존 Jenkins/락/health/digest 경로로 진행합니다. 승인된 격리/DEV 검증 구간에서 BE의 두 runtime flag=true를 영속 입력원에 등록하고 기존 `deploy.sh was <승인된 전체 이미지 digest>` 경로를 이용(호환 이미지 Pull 및 상태 점검 선행). WEB은 Jenkins의 지속 두 빌드 flag=true로 새 이미지 빌드 후 기존 WEB digest 배포. 실제 환경 변경은 담당자만 수행. 사용자 승인과 별개로 300명 부하·운영 보안 검증 완료 전 공개 행사 전체 활성화 금지.
+5. 승인된 HTTPS /admin에서 자격을 기존 UI에 직접 입력(토큰을 채팅/CLI URL에 넣지 않음). 브라우저 Network에서 GET events 200 text/event-stream, ready/keepalive 및 변경 invalidate가 프록시 버퍼 없이 전달되고 목록이 갱신되는지 확인합니다. 인증 누락/만료, 탭 전환/확인창/연결 종료, 409/429/503, 재배포 및 fallback 확인. 실제 원장/AI 호출 없이 합성 가입자·모의 데이터만 사용. DEV 단일 WAS 결과와 두 WAS 격리/PRD 결과를 구분하고 300명·6페이지 이상·관리자 1~2명 10분 비교 부하/승인 증빙을 #32에 기록합니다. 동시 변화에서 최소 9초 갱신 제한 후보는 p95 2초 보장이 아닙니다.
+
+### 복구
+
+운영 이상 시 기존 관리자 콘솔을 끄거나 인증을 완화하지 않습니다. 승인된 BE 입력원에서 SSE enabled/approved=false로 되돌리고 호환 WAS 재생성(단순 restart로 환경 갱신되지 않음). 기존 FE의 polling fallback 확인 후 지속 Job SSE=false 및 console=true로 새 WEB 빌드. 필요 시 기존 검증 이미지 digest·Gateway 정상 설정 복구 및 nginx -t/reload. 변경 전에 보존한 값과 기존 Jenkins/배포 락/롤백 경로 사용, DB 초기화/상태 파일 삭제 금지. 실제 호스트에서 적용·검증·복구한 기록은 현재 없습니다.

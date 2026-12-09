@@ -25,6 +25,9 @@ services:
       APP_SIGNUP_MAX_ACCOUNTS: "${APP_SIGNUP_MAX_ACCOUNTS:-0}"
       APP_SIGNUP_MAX_ATTEMPTS_PER_MINUTE: "${APP_SIGNUP_MAX_ATTEMPTS_PER_MINUTE:-0}"
       APP_SIGNUP_MAX_IN_FLIGHT: "${APP_SIGNUP_MAX_IN_FLIGHT:-0}"
+      # #32: 승인된 DEV SSE 런타임 입력만 전달. 기존 관리자 인증/DB/AI 설정은 유지합니다.
+      APP_ADMIN_SSE_ENABLED: "${APP_ADMIN_SSE_ENABLED:-false}"
+      APP_ADMIN_SSE_APPROVED: "${APP_ADMIN_SSE_APPROVED:-false}"
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/wlp
       SPRING_DATASOURCE_USERNAME: wlp_app
       SPRING_CONFIG_IMPORT: configtree:/run/secrets/
