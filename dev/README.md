@@ -77,7 +77,7 @@
 
 ### 변경 및 사전 조건
 
-- BE [#221](https://github.com/won-payday/backend/pull/221)의 `/api/v1/internal/admin/events`, APP_ADMIN_SSE_ENABLED/APP_ADMIN_SSE_APPROVED(둘 다 기본 false) 전달. 기존 호스트의 관리자 승인·인증·행사 및 비밀 주입 경로를 유지합니다. 별도 Redis/DB 테이블/포트 없음. PostgreSQL 전용 연결 1개/WAS, 10초 keepalive, 5분/행사 상한, 4 스트림/WAS 후보. DB primary/연결 예산 확인 필요.
+- BE [#221](https://github.com/won-payday/backend/pull/221)의 `/api/v1/internal/admin/events`, APP_ADMIN_SSE_ENABLED/APP_ADMIN_SSE_APPROVED(둘 다 기본 false) 전달. 기존 호스트의 관리자 승인·인증·행사 및 비밀 주입 경로를 유지합니다. 별도 Redis/DB 테이블/포트 없음. PostgreSQL 전용 연결 1개/WAS, 유휴 5초 keepalive, 5분/행사 상한, 4 스트림/WAS 후보. DB primary/연결 예산 확인 필요.
 - DEV Gateway의 정확한 events 경로에 HTTP/1.1, Connection 빈 헤더, buffering/cache/gzip OFF, 40초 read timeout, 30초 send timeout, upstream 재시도 OFF만 적용. Host/forwarded headers와 기존 API/WEB/Jenkins 라우팅 유지. 현재 TLS 종료 지점/신뢰 프록시를 실제 확인해야 합니다. `$scheme`을 무조건 https로 바꾸거나 외부 X-Forwarded-Proto를 신뢰하도록 우회하지 않습니다. 승인된 HTTPS 출처 및 관리자 인증이 기존에 정상이어야 합니다. 별도 외부 프록시/터널이 있으면 그 구간의 버퍼링/idle timeout도 확인합니다.
 - FE [#295](https://github.com/won-payday/frontend/pull/295): DEV Jenkins 지속 환경에 `WLP_DEV_ADMIN_CONSOLE_ENABLED`, `WLP_DEV_ADMIN_SSE_ENABLED`를 전달하는 build arg. 기존 관리 콘솔=true와 SSE=false의 polling 경로를 먼저 확인; SSE 승인 환경에서만 둘 다 true. WEB 런타임 환경변수만 변경해도 Vite 정적 파일은 바뀌지 않습니다. 실제 Jenkins Job 입력원이 무엇인지는 인프라 담당자가 확인합니다.
 
@@ -92,3 +92,19 @@
 ### 복구
 
 운영 이상 시 기존 관리자 콘솔을 끄거나 인증을 완화하지 않습니다. 승인된 BE 입력원에서 SSE enabled/approved=false로 되돌리고 호환 WAS 재생성(단순 restart로 환경 갱신되지 않음). 기존 FE의 polling fallback 확인 후 지속 Job SSE=false 및 console=true로 새 WEB 빌드. 필요 시 기존 검증 이미지 digest·Gateway 정상 설정 복구 및 nginx -t/reload. 변경 전에 보존한 값과 기존 Jenkins/배포 락/롤백 경로 사용, DB 초기화/상태 파일 삭제 금지. 실제 호스트에서 적용·검증·복구한 기록은 현재 없습니다.
+
+### #221 리뷰 후속: 전용 PostgreSQL 연결 및 429/슬롯 반환 사전 확인
+
+DriverManager 전용 세션은 Spring의 최종 `spring.datasource.url` 및 username/password 참조와 URL의 JDBC 옵션을 사용합니다. Hikari 전용 data-source-properties, SSL 설정, 별도 인증 방식 및 pool의 init SQL을 자동 상속하지 않습니다. 저장소 #33의 DEV override는 내부 PostgreSQL 서비스의 고정 JDBC URL(추가 SSL query 옵션 없음)을 지정하지만, 실제 추가 override/configtree/외부 환경까지는 확인하지 못했습니다. 승인된 호스트 담당자는 **비밀값과 전체 JDBC URL/전체 env/inspect/config를 출력·공유하지 않고** 아래 확인 결과만 기록해야 합니다.
+
+| 확인 항목 | 통과 기준 | 현재 상태 |
+|---|---|---|
+| 최종 JDBC 옵션·인증 | 실제 Hikari 경로와 LISTEN 연결의 DB/primary·SSL mode/인증·서버 인증서 검증 정책 동일 또는 팀이 명시 승인한 동등 보안. 필요한 Hikari 전용 옵션이 있다면 BE에 별도 안전한 전달 계약을 보완하고 재검증. SSL을 낮추거나 인증 경계를 우회하지 않음 | 미확인 |
+| 연결 예산 | 실제 max_connections, reserved connections, 역할 연결 한도, 모든 WAS Hikari pool 상한·현재/피크, 관리/백업/복제/여타 연결과 안전 여유 합산. SSE 활성 WAS마다 전용 1개 추가, DEV 단일 WAS +1, 두 WAS +2. 피크에도 연결 부족/업무 지연 없이 승인된 여유 확보 | 미확인 |
+| 연결 대상/자원 | 승인된 primary에서 전용 연결의 LISTEN/NOTIFY, SSL/인증 및 connectTimeout/socketTimeout(코드 기본 3/5초, JDBC URL 덮어쓰기 여부 포함) 확인. 종료·장애·failover·재배포 시 회수/재연결. 운영 DB 데이터 변경 금지 | 미확인 |
+| 스트림 슬롯 | 유휴 keepalive 5초, 최대 4 스트림/WAS. 합성 클라이언트 4개 연결→5번째 명시 코드 ADMIN_SSE_STREAM_LIMIT 429→탭 종료/새로고침 후 슬롯 회수 실측 및 정상 연결 복구. 15~30초 FE backoff 동안 polling 유지. 실제 TCP/프록시 종료는 5초 반환 보장 아님 | 미확인 |
+| 공통 GET 한도 | 인증된 GET 120/min/WAS(스트림·세션·목록 포함), Gateway 전역 한도 유지. ADMIN_RATE_LIMIT 또는 미확인 429는 FE 자동 중지, 슬롯 전용 429만 fallback. 300명/6페이지 SSE 및 장애 복구의 9초 하한, 1~2 관리자·최초/수동 조회·재연결 포함 10분 비교 부하. 전체 요청 수/429·실제 지연 및 원장 불변 확인 | 미확인 |
+
+읽기 전용 DB 상태 측정은 담당자가 승인된 접속 환경에서 수행하고, 집계값만 남깁니다. 예: `SHOW max_connections;`, `SHOW superuser_reserved_connections;`, `SHOW reserved_connections;`(지원 버전 확인), `SELECT count(*) FROM pg_stat_activity;`. 승인된 앱 역할의 연결 한도와 pool 실제 상한도 별도로 확인합니다. 연결별 사용자/주소/쿼리·DB 자격은 수집·공유하지 않습니다. SSL을 요구하는 환경은 전용 연결의 실제 SSL 상태 및 인증서 검증 설정을 담당자가 확인합니다(연결별 민감정보를 보고하지 않음). 단순 현재 연결 수만으로 피크 안전 여유를 확정하지 않습니다.
+
+운영 활성화 조건: 위 표의 결과와 승인자/일시, 테스트 시점/대상(DEV·PRD 구분), 부하 증빙을 #32/#33에 기록. 하나라도 미확인 또는 불일치라면 두 SSE flag는 false 유지하고 기존 polling 사용. #33에서는 Hikari/SSL 설정 변경·DB 재기동·비밀 조회·실제 호스트 실행을 하지 않습니다.
