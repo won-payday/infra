@@ -115,6 +115,14 @@ app_overrides() {
         export WLP_WAS_IMAGE="$effective_ref"
     fi
     app_compose+=(-f "$runtime_dir/compose.$service.yml")
+    # Jenkins 및 호스트에 동일한 승인 경로가 명시된 경우에만 관리자 비밀 설정을 마운트합니다.
+    # Compose .env만으로는 이 분기가 활성화되지 않습니다. 파일 내용은 읽거나 출력하지 않습니다.
+    if [[ $service == was && -n ${WLP_DEV_ADMIN_PROPERTIES_FILE:-} ]]; then
+        [[ $WLP_DEV_ADMIN_PROPERTIES_FILE == "$WLP_DEV_SECRETS_DIR"/admin.properties ]] ||
+            { printf '관리자 설정은 승인된 DEV 시크릿 경로만 사용할 수 있습니다.\n' >&2; return 1; }
+        export WLP_DEV_ADMIN_PROPERTIES_FILE
+        app_compose+=(-f "$runtime_dir/compose.admin.yml")
+    fi
 }
 
 health_check() {

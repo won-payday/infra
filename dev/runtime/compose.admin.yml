@@ -1,0 +1,13 @@
+# 실제 WAS override 뒤에만 추가합니다. 미설정일 때는 기존 Compose와 완전히 동일합니다.
+services:
+  was:
+    volumes:
+      - type: bind
+        source: ${WLP_DEV_ADMIN_PROPERTIES_FILE:?Set approved DEV admin properties path}
+        target: /run/wlp-admin.properties
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      # 기존 DB 비밀 configtree를 유지하고 관리자 파일만 추가합니다.
+      SPRING_CONFIG_IMPORT: "configtree:/run/secrets/,file:/run/wlp-admin.properties"
