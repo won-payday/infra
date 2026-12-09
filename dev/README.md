@@ -108,3 +108,21 @@ DriverManager 전용 세션은 Spring의 최종 `spring.datasource.url` 및 user
 읽기 전용 DB 상태 측정은 담당자가 승인된 접속 환경에서 수행하고, 집계값만 남깁니다. 예: `SHOW max_connections;`, `SHOW superuser_reserved_connections;`, `SHOW reserved_connections;`(지원 버전 확인), `SELECT count(*) FROM pg_stat_activity;`. 승인된 앱 역할의 연결 한도와 pool 실제 상한도 별도로 확인합니다. 연결별 사용자/주소/쿼리·DB 자격은 수집·공유하지 않습니다. SSL을 요구하는 환경은 전용 연결의 실제 SSL 상태 및 인증서 검증 설정을 담당자가 확인합니다(연결별 민감정보를 보고하지 않음). 단순 현재 연결 수만으로 피크 안전 여유를 확정하지 않습니다.
 
 운영 활성화 조건: 위 표의 결과와 승인자/일시, 테스트 시점/대상(DEV·PRD 구분), 부하 증빙을 #32/#33에 기록. 하나라도 미확인 또는 불일치라면 두 SSE flag는 false 유지하고 기존 polling 사용. #33에서는 Hikari/SSL 설정 변경·DB 재기동·비밀 조회·실제 호스트 실행을 하지 않습니다.
+
+## 관리자 최초 인증 설정 등록 (#32, SSE와 별개)
+
+SSE 플래그만으로는 관리자 인증이 활성화되지 않습니다. BE의 `AdminAccess`는 승인·HTTPS origin·서로 다른 canonical 32바이트 base64url 43자 키·최대 24시간 UTC 행사 기간을 모두 검증합니다. 기존 실제 관리자 설정이 있으면 새 파일/키를 생성하지 않고 운영 담당자와 기존 입력원을 확인합니다. 이 절은 기존 인증이 아직 설정되지 않았을 때의 선택 경로입니다.
+
+1. 실제 운영 중인 호스트 및 Jenkins의 배포 경로가 이 PR의 runtime.sh와 일치하는지 확인합니다. #22/#29 선행 및 기존 정상 DB/AI/JWT/약관/가입·Gateway 설정을 보존합니다. DEV 서버의 승인된 SSH 터미널에서 기존 시크릿 디렉터리 소유자로 실행(기본 0700 경로 `/srv/project/.wlp-dev-secrets`, 실제 override 확인). 사용자 PC가 아니라 호스트에서 등록합니다.
+   ```bash
+   # 실제 승인된 UTC 시작/종료로 바꿉니다. 최대 24시간, 현재 시각 포함.
+   cd /srv/project/infra
+   python3 dev/runtime/register-admin.py \\
+       --origin https://wonpayday.site \\
+       --starts-at '<YYYY-MM-DDTHH:MM:SSZ>' \\
+       --ends-at '<YYYY-MM-DDTHH:MM:SSZ>'
+   ```
+   이미 생성한 DEV 전용 두 키를 숨김 입력 프롬프트에서 각각 붙여 넣습니다. 키를 명령 인자, GitHub, Jenkins 환경변수, 콘솔 로그, 채팅에 넣지 않습니다. 파일은 기존 0700 시크릿 경로의 `admin.properties`(0444, 실제 WAS 비루트 사용자 읽기 전용 bind)로 원자적 신규 등록됩니다. 기존 파일은 덮어쓰지 않습니다. helper는 키/기간 형식만 검사하며 팀 승인·기존 다른 자격과의 중복·실제 TLS/보안은 별도입니다. 최초 등록은 고정 지급 대상 비움·학생 지급 OFF(기존 승인된 대상/학생 지급 설정은 삭제하지 않고 별도 이관). 서버는 기존 금융/소유자 검사를 유지합니다.
+2. 승인된 호스트 수동 기동과 **BE Jenkins 배포 프로세스의 지속 셸 환경**에 동일하게 `WLP_DEV_ADMIN_PROPERTIES_FILE=/srv/project/.wlp-dev-secrets/admin.properties`(실제 시크릿 경로 사용)를 등록합니다. 비밀값이 아닌 파일 경로입니다. 단순 Compose .env 입력만으로는 runtime.sh 분기를 활성화하지 않습니다. 별도 파일이 명시되면 기존 WAS override 뒤에 compose.admin.yml만 추가하며, 미설정이면 기존 배포와 동일합니다. DB configtree를 그대로 유지합니다. 실제 파일을 Docker 데몬이 볼 수 있는지, 마운트 후 후보 이미지의 비루트 사용자가 읽을 수 있는지 확인(값 출력 금지). 동일 app.admin.* 또는 APP_ADMIN_* 환경값이 이미 있다면 충돌/우선순위를 확인 후 기존 승인값을 보존합니다. 원래의 SSE 두 flag는 별도 호스트 설정을 그대로 사용합니다.
+3. 실제 전체 Compose 조합 + 관리자 overlay의 `config --quiet` 및 파일 읽기 가능 여부(승인된 후보 digest에서 네트워크 없는 읽기 검사)를 **교체 전에** 확인합니다. 기존 배포 락/상태·승인 digest를 사용하여 WAS만 재생성합니다. 기존 runtime/deploy.sh는 후보/롤백 모두 동일 입력을 쓰므로 잘못된 경로/설정이면 복구도 실패할 수 있습니다. 입력 검증/정상 설정 보존 후 적용합니다. 이미 승인된 FE Jenkins 플래그가 반영된 HTTPS /admin에서 APP_ADMIN_TOKEN으로 직접 인증합니다. 행사 기간 경과 시 인증은 자동 중지됩니다. 먼저 인증/조회 및 기존 고객 기능을 확인하고, 이후 승인된 SSE 설정과 실부하를 검증합니다.
+4. 운영 중단/복구 시 BE Jenkins 및 호스트 양쪽에서 WLP_DEV_ADMIN_PROPERTIES_FILE을 해제하고 기존 인증 입력도 OFF 확인 후 WAS만 정상 설정으로 재생성합니다. 파일·DB·상태 파일을 삭제하지 않습니다. 승인된 기간 변경이나 키 교체는 기존 파일 보존·양쪽 입력 정합·승인 후 별도 안전한 교체 절차가 필요합니다. WEB은 기존 설정과 빌드 유지 또는 운영 콘솔 OFF 재빌드. 실제 서버에는 적용하지 않았습니다.
