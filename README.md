@@ -16,6 +16,22 @@
 
 > PAYDAY는 합성 고객 데이터와 모의 금융 거래를 사용하는 교육용 서비스입니다. 이 문서는 공개 저장소와 운영 담당자의 기록을 기반으로 인프라 설계·운영 작업본·검증 이력을 정리합니다. 현재 실행 중인 AWS 리소스 및 서비스 가용성을 보장하지 않습니다.
 
+## Engineering results · 장애 대응 검증
+
+| **2개 AZ** | **10/10건** | **자동 승격·복원** |
+| :---: | :---: | :---: |
+| AWS 서울 리전 설계 | WEB·WAS 장애 후 각 API 표본 | PostgreSQL 역할 전환 및 S3 백업 |
+| WEB 2대 · WAS 2대 · DB 2대 | 12/01 Placeholder 환경 | 12/01 초기 구축 검증 |
+
+- **배포 복구:** 이미지 digest와 배포 락, 이전 정상 이미지, 헬스체크를 사용해 실패한 교체를 복구하는 구조입니다.
+- **장애 검증:** WEB 장애 초기에는 HTTP 504가 있었고, 이후 WEB/API 각각 10/10 성공했습니다. WAS 장애 표본은 API 10/10 성공했으나 2초 이상 지연 4건이 있었습니다.
+- **DB 복구:** Standby 자동 승격과 기존 Primary 재합류, S3 백업 후 별도 DB 복원 및 pgvector 확인 기록이 있습니다.
+- **비용·가용성:** 인프라 예산 기준 150 USD를 고려해 단일 NAT Gateway와 WEB 호스트의 HA Monitor를 선택했습니다. 예산은 실제 청구액이 아니며 해당 구성은 장애 영역을 공유하는 제약이 있습니다.
+
+출처: 12/01 초기 검증 및 12/10 최종 발표의 인프라 기술 설명. 위 결과는 Placeholder 환경의 제한된 검증이며 실제 금융 서비스 RTO/RPO·무중단·현재 가용성을 보장하지 않습니다.
+
+[상세 검증 범위](#05-validation--evidence) · [기술 설계](docs/engineering/README.md) · [장애 대응 7개 사례](docs/engineering/CASE_STUDIES.md)
+
 ## 01. Infrastructure at a glance
 
 공용 개발 환경과 운영 환경을 분리하고, 애플리케이션 배포·데이터 정합성·장애 복구를 각각 검증할 수 있도록 구성했습니다.
@@ -58,6 +74,9 @@ flowchart LR
 
 [SVG 원본](docs/architecture/payday-system-overview.svg)
 
+<details>
+<summary>PRD 시스템 구성 · Mermaid 원본 보기</summary>
+
 ```mermaid
 flowchart TD
     U["사용자"] --> DNS["Route 53"]
@@ -95,6 +114,8 @@ flowchart TD
     D2 -. "현재 writer의 백업" .-> S3
     OPS["Jenkins · AWS SSM"] -.-> VPC
 ```
+
+</details>
 
 WEB과 WAS는 각각 두 AZ에 배치합니다. DB는 고정된 A/B 노드와 동적으로 바뀌는 Primary/Standby 역할을 구분합니다. 다중 호스트 JDBC 연결은 쓰기 가능한 DB를 선택하며 두 DB에 동시에 쓰는 구조가 아닙니다. S3 백업은 현재 writer에서 수행합니다.
 
