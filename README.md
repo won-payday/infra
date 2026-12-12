@@ -203,6 +203,8 @@ flowchart LR
 
 ## 06. Repository & documentation
 
+**[기술 설계 및 운영 근거](docs/engineering/README.md) · [장애 대응·복구 사례](docs/engineering/CASE_STUDIES.md)**
+
 ### 현재 기본 브랜치와 운영 작업본
 
 2026-12-12 확인 기준으로 기본 브랜치 `develop`에는 공통 규칙과 기존 인프라 설계·작업 문서가 있으며, DEV/PRD 운영 번들은 별도 PR에 있습니다. `main`의 코드 반영 상태 역시 운영 서버에서 실제 적용한 파일과 동일하지 않습니다.
