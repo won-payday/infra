@@ -1,0 +1,23 @@
+services:
+  was:
+    image: ${WLP_WAS_IMAGE:?Set WLP_WAS_IMAGE}
+    # Docker 데몬이 호스트 파일을 확인하며, 파일이 없으면 생성하지 않습니다.
+    volumes: !override
+      - type: bind
+        source: ${WLP_DEV_SECRETS_DIR:-/srv/project/.wlp-dev-secrets}/app
+        target: /run/secrets/spring.datasource.password
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      AI_CHAT_PROVIDER: "none"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/wlp
+      SPRING_DATASOURCE_USERNAME: wlp_app
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      # 내부 Actuator 응답에서 JDBC 연결 상태를 확인합니다.
+      MANAGEMENT_ENDPOINT_HEALTH_SHOW_COMPONENTS: always
+    depends_on:
+      postgres:
+        condition: service_healthy

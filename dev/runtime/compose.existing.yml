@@ -1,0 +1,11 @@
+# 기존 DEV의 리소스가 누락되면 새로 만들지 않고 중단합니다.
+networks:
+  app: {external: true, name: wlp-dev_app}
+  data: {external: true, name: wlp-dev_data}
+  ci: {external: true, name: wlp-dev_ci}
+  monitor: {external: true, name: wlp-dev_monitor}
+volumes:
+  db: {external: true, name: wlp-dev_db}
+  jenkins: {external: true, name: wlp-dev_jenkins}
+  prometheus: {external: true, name: wlp-dev_prometheus}
+  grafana: {external: true, name: wlp-dev_grafana}
