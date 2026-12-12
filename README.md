@@ -54,6 +54,10 @@ flowchart LR
 
 ### PRD — AWS Multi-AZ 구성
 
+![AWS Multi-AZ 시스템 아키텍처](docs/architecture/payday-system-overview.svg)
+
+[SVG 원본](docs/architecture/payday-system-overview.svg)
+
 ```mermaid
 flowchart TD
     U["사용자"] --> DNS["Route 53"]
@@ -106,6 +110,10 @@ WEB과 WAS는 각각 두 AZ에 배치합니다. DB는 고정된 A/B 노드와 �
 ## 03. Engineering highlights
 
 ### 1) CI/CD와 안전한 배포
+
+![이미지 digest 기반 배포 자동화 및 실패 복구](docs/architecture/payday-deployment-flow.svg)
+
+[SVG 원본](docs/architecture/payday-deployment-flow.svg)
 
 ```mermaid
 flowchart LR
